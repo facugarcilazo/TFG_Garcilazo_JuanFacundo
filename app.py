@@ -2,7 +2,9 @@ import os
 from flask import Flask
 from models import db
 from flask_login import LoginManager, login_required, current_user
-from flask_login import LoginManager
+from flask_mail import Mail
+
+mail = Mail()
 
 def create_app():
     app = Flask(__name__)
@@ -23,8 +25,6 @@ def create_app():
     app.config['MAIL_PASSWORD'] = 'tu_contraseña'       # Reemplazar con credenciales reales
     app.config['MAIL_SUPPRESS_SEND'] = True # Puesto en True para que solo imprima en consola (evita fallo sin credenciales)
     
-    from flask_mail import Mail
-    mail = Mail()
     mail.init_app(app)
 
     db.init_app(app)

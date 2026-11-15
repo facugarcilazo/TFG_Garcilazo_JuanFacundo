@@ -2,7 +2,6 @@ import os
 import json
 import urllib.request
 from datetime import datetime
-from sqlalchemy import event
 from models import (
     db,
     User,
@@ -268,11 +267,14 @@ def pull_from_firebase():
 
 
 def init_firebase_sync(app):
-    """Registra el hook automático después de cada commit y sincroniza al iniciar."""
-    @event.listens_for(db.session, "after_commit")
-    def _after_commit(session):
-        if not _is_restoring:
-            push_to_firebase()
+    """Sincroniza con Firebase al iniciar y tras cada petición que modifique datos."""
+    @app.after_request
+    def _sync_after_request(response):
+        from flask import request
+        if request.method in ('POST', 'PUT', 'DELETE') and response.status_code in (200, 302):
+            if not _is_restoring:
+                push_to_firebase()
+        return response
 
     with app.app_context():
         pull_from_firebase()

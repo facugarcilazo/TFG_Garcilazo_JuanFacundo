@@ -93,7 +93,10 @@ def register():
         except Exception as e:
             print(f"Error simulando envío: {e}", file=sys.stderr)
             
-        flash('Registro exitoso. Te hemos enviado un enlace de verificación a tu correo.', 'success')
+        if current_app.config.get('MAIL_SUPPRESS_SEND', False):
+            flash(f'¡Registro exitoso! Enlace de verificación generado: <a href="{link}" style="color: #00f3ff; text-decoration: underline; font-weight: bold; margin-left: 0.5rem;">[Activar Cuenta Ahora]</a>', 'success')
+        else:
+            flash('Registro exitoso. Te hemos enviado un enlace de verificación a tu correo.', 'success')
         return redirect(url_for('auth.login'))
         
     return render_template('registro.html', reg_type=reg_type)
