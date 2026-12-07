@@ -4,277 +4,291 @@ import urllib.request
 from datetime import datetime
 from models import (
     db,
-    User,
-    Market,
-    Product,
-    MarketPrice,
-    ShoppingList,
-    ShoppingListItem,
-    DiscountCode,
+    Usuario,
+    Mercado,
+    Producto,
+    PrecioMercado,
+    ListaCompras,
+    ItemListaCompras,
+    CodigoDescuento,
 )
 
 # URL de tu base de datos exclusiva de Firebase Realtime Database para Maipú Ahorra
-FIREBASE_DB_URL = os.environ.get("FIREBASE_DB_URL", "https://maipu-ahorra-default-rtdb.firebaseio.com").rstrip("/")
-FIREBASE_NODE = "maipu_ahorra_db"
+URL_BASE_FIREBASE = os.environ.get(
+    "URL_BASE_FIREBASE",
+    os.environ.get("FIREBASE_DB_URL", "https://maipu-ahorra-default-rtdb.firebaseio.com")
+).rstrip("/")
+NODO_FIREBASE = "maipu_ahorra_bd"
 
-_is_restoring = False
+_esta_restaurando = False
 
 
-def _parse_dt(val):
-    if not val:
+def _analizar_fecha(valor):
+    if not valor:
         return datetime.utcnow()
     try:
-        return datetime.fromisoformat(val)
+        return datetime.fromisoformat(valor)
     except Exception:
         return datetime.utcnow()
 
 
-def export_db_to_dict():
+def _normalizar_rol(valor_rol):
+    if valor_rol == "market":
+        return "mercado"
+    if valor_rol == "client":
+        return "cliente"
+    return valor_rol or "cliente"
+
+
+def exportar_bd_a_diccionario():
     """Serializa todas las tablas de SQLite a un diccionario JSON para Firebase."""
     return {
-        "updated_at": datetime.utcnow().isoformat(),
-        "users": [
+        "actualizado_en": datetime.utcnow().isoformat(),
+        "usuarios": [
             {
                 "id": u.id,
-                "username": u.username,
-                "email": u.email,
-                "password": u.password,
-                "role": u.role,
-                "is_verified": bool(u.is_verified),
+                "nombre_usuario": u.nombre_usuario,
+                "correo": u.correo,
+                "contrasena": u.contrasena,
+                "rol": u.rol,
+                "esta_verificado": bool(u.esta_verificado),
             }
-            for u in User.query.order_by(User.id).all()
+            for u in Usuario.query.order_by(Usuario.id).all()
         ],
-        "markets": [
+        "mercados": [
             {
                 "id": m.id,
-                "name": m.name,
-                "address": m.address,
-                "user_id": m.user_id,
+                "nombre": m.nombre,
+                "direccion": m.direccion,
+                "usuario_id": m.usuario_id,
             }
-            for m in Market.query.order_by(Market.id).all()
+            for m in Mercado.query.order_by(Mercado.id).all()
         ],
-        "products": [
+        "productos": [
             {
                 "id": p.id,
-                "name": p.name,
-                "category": p.category,
-                "image_url": p.image_url,
+                "nombre": p.nombre,
+                "categoria": p.categoria,
+                "url_imagen": p.url_imagen,
             }
-            for p in Product.query.order_by(Product.id).all()
+            for p in Producto.query.order_by(Producto.id).all()
         ],
-        "market_prices": [
+        "precios_mercado": [
             {
-                "id": mp.id,
-                "market_id": mp.market_id,
-                "product_id": mp.product_id,
-                "price": mp.price,
-                "stock": getattr(mp, "stock", 100),
-                "last_updated": mp.last_updated.isoformat() if mp.last_updated else None,
+                "id": pm.id,
+                "mercado_id": pm.mercado_id,
+                "producto_id": pm.producto_id,
+                "precio": pm.precio,
+                "stock": getattr(pm, "stock", 100),
+                "ultima_actualizacion": pm.ultima_actualizacion.isoformat() if pm.ultima_actualizacion else None,
             }
-            for mp in MarketPrice.query.order_by(MarketPrice.id).all()
+            for pm in PrecioMercado.query.order_by(PrecioMercado.id).all()
         ],
-        "shopping_lists": [
+        "listas_compras": [
             {
-                "id": sl.id,
-                "user_id": sl.user_id,
-                "name": sl.name,
-                "created_at": sl.created_at.isoformat() if sl.created_at else None,
+                "id": lc.id,
+                "usuario_id": lc.usuario_id,
+                "nombre": lc.nombre,
+                "fecha_creacion": lc.fecha_creacion.isoformat() if lc.fecha_creacion else None,
             }
-            for sl in ShoppingList.query.order_by(ShoppingList.id).all()
+            for lc in ListaCompras.query.order_by(ListaCompras.id).all()
         ],
-        "shopping_list_items": [
+        "items_lista_compras": [
             {
                 "id": item.id,
-                "list_id": item.list_id,
-                "product_id": item.product_id,
-                "quantity": item.quantity,
+                "lista_id": item.lista_id,
+                "producto_id": item.producto_id,
+                "cantidad": item.cantidad,
             }
-            for item in ShoppingListItem.query.order_by(ShoppingListItem.id).all()
+            for item in ItemListaCompras.query.order_by(ItemListaCompras.id).all()
         ],
-        "discount_codes": [
+        "codigos_descuento": [
             {
-                "id": dc.id,
-                "code": dc.code,
-                "user_id": dc.user_id,
-                "list_id": dc.list_id,
-                "market_id": dc.market_id,
-                "discount_percentage": dc.discount_percentage,
-                "created_at": dc.created_at.isoformat() if dc.created_at else None,
-                "used": bool(dc.used),
-                "savings_amount": dc.savings_amount,
-                "donation_amount": dc.donation_amount,
-                "total_amount": dc.total_amount,
+                "id": cd.id,
+                "codigo": cd.codigo,
+                "usuario_id": cd.usuario_id,
+                "lista_id": cd.lista_id,
+                "mercado_id": cd.mercado_id,
+                "porcentaje_descuento": cd.porcentaje_descuento,
+                "fecha_creacion": cd.fecha_creacion.isoformat() if cd.fecha_creacion else None,
+                "utilizado": bool(cd.utilizado),
+                "monto_ahorro": cd.monto_ahorro,
+                "monto_donacion": cd.monto_donacion,
+                "monto_total": cd.monto_total,
             }
-            for dc in DiscountCode.query.order_by(DiscountCode.id).all()
+            for cd in CodigoDescuento.query.order_by(CodigoDescuento.id).all()
         ],
     }
 
 
-def push_to_firebase():
+def enviar_a_firebase():
     """Envía el estado completo de SQLite a Firebase Realtime Database."""
-    if not FIREBASE_DB_URL or _is_restoring:
+    if not URL_BASE_FIREBASE or _esta_restaurando:
         return False
     try:
-        payload = export_db_to_dict()
-        data_bytes = json.dumps(payload).encode("utf-8")
-        url = f"{FIREBASE_DB_URL}/{FIREBASE_NODE}.json"
-        req = urllib.request.Request(
+        carga_datos = exportar_bd_a_diccionario()
+        bytes_datos = json.dumps(carga_datos).encode("utf-8")
+        url = f"{URL_BASE_FIREBASE}/{NODO_FIREBASE}.json"
+        peticion = urllib.request.Request(
             url,
-            data=data_bytes,
+            data=bytes_datos,
             headers={"Content-Type": "application/json"},
             method="PUT",
         )
-        with urllib.request.urlopen(req, timeout=6) as resp:
-            return resp.status == 200
-    except Exception as exc:
-        print(f"[Firebase Sync] Aviso: No se pudo respaldar en la nube ({exc})")
+        with urllib.request.urlopen(peticion, timeout=6) as respuesta:
+            return respuesta.status == 200
+    except Exception as error:
+        print(f"[Sincronización Firebase] Aviso: No se pudo respaldar en la nube ({error})")
         return False
 
 
-def pull_from_firebase():
-    """Descarga los datos respaldados en Firebase y sincroniza SQLite al iniciar la app."""
-    global _is_restoring
-    if not FIREBASE_DB_URL:
+def traer_de_firebase():
+    """Descarga los datos respaldados en Firebase y sincroniza SQLite al iniciar la aplicación."""
+    global _esta_restaurando
+    if not URL_BASE_FIREBASE:
         return False
 
     try:
-        url = f"{FIREBASE_DB_URL}/{FIREBASE_NODE}.json"
-        req = urllib.request.Request(url, method="GET")
-        with urllib.request.urlopen(req, timeout=6) as resp:
-            if resp.status != 200:
+        url = f"{URL_BASE_FIREBASE}/{NODO_FIREBASE}.json"
+        peticion = urllib.request.Request(url, method="GET")
+        with urllib.request.urlopen(peticion, timeout=6) as respuesta:
+            if respuesta.status != 200:
                 return False
-            raw = resp.read().decode("utf-8")
-            cloud_data = json.loads(raw) if raw else None
-    except Exception as exc:
-        print(f"[Firebase Sync] Aviso: Sin conexión inicial a Firebase ({exc})")
+            crudo = respuesta.read().decode("utf-8")
+            datos_nube = json.loads(crudo) if crudo else None
+    except Exception as error:
+        print(f"[Sincronización Firebase] Aviso: Sin conexión inicial a Firebase ({error})")
         return False
 
     # Si no hay respaldo en la nube todavía, subimos la base de datos local actual
-    if not cloud_data or not isinstance(cloud_data, dict) or not cloud_data.get("products"):
-        if Product.query.count() > 0:
-            push_to_firebase()
+    lista_productos = (datos_nube.get("productos") or datos_nube.get("products")) if isinstance(datos_nube, dict) else None
+    if not datos_nube or not isinstance(datos_nube, dict) or not lista_productos:
+        if Producto.query.count() > 0:
+            enviar_a_firebase()
         return False
 
-    _is_restoring = True
+    _esta_restaurando = True
     try:
         # Sincronizar Usuarios
-        for u_data in cloud_data.get("users", []):
-            if not u_data:
+        for datos_u in (datos_nube.get("usuarios") or datos_nube.get("users") or []):
+            if not datos_u:
                 continue
-            user = User.query.get(u_data["id"])
-            if not user:
-                user = User(id=u_data["id"])
-                db.session.add(user)
-            user.username = u_data["username"]
-            user.email = u_data["email"]
-            user.password = u_data["password"]
-            user.role = u_data.get("role", "client")
-            user.is_verified = bool(u_data.get("is_verified", False))
+            usuario = Usuario.query.get(datos_u["id"])
+            if not usuario:
+                usuario = Usuario(id=datos_u["id"])
+                db.session.add(usuario)
+            usuario.nombre_usuario = datos_u.get("nombre_usuario", datos_u.get("username"))
+            usuario.correo = datos_u.get("correo", datos_u.get("email"))
+            usuario.contrasena = datos_u.get("contrasena", datos_u.get("password"))
+            usuario.rol = _normalizar_rol(datos_u.get("rol", datos_u.get("role", "cliente")))
+            usuario.esta_verificado = bool(datos_u.get("esta_verificado", datos_u.get("is_verified", False)))
 
         # Sincronizar Mercados
-        for m_data in cloud_data.get("markets", []):
-            if not m_data:
+        for datos_m in (datos_nube.get("mercados") or datos_nube.get("markets") or []):
+            if not datos_m:
                 continue
-            market = Market.query.get(m_data["id"])
-            if not market:
-                market = Market(id=m_data["id"])
-                db.session.add(market)
-            market.name = m_data["name"]
-            market.address = m_data["address"]
-            market.user_id = m_data["user_id"]
+            mercado = Mercado.query.get(datos_m["id"])
+            if not mercado:
+                mercado = Mercado(id=datos_m["id"])
+                db.session.add(mercado)
+            mercado.nombre = datos_m.get("nombre", datos_m.get("name"))
+            mercado.direccion = datos_m.get("direccion", datos_m.get("address"))
+            mercado.usuario_id = datos_m.get("usuario_id", datos_m.get("user_id"))
 
         # Sincronizar Productos
-        for p_data in cloud_data.get("products", []):
-            if not p_data:
+        for datos_p in lista_productos:
+            if not datos_p:
                 continue
-            prod = Product.query.get(p_data["id"])
-            if not prod:
-                prod = Product(id=p_data["id"])
-                db.session.add(prod)
-            prod.name = p_data["name"]
-            prod.category = p_data["category"]
-            prod.image_url = p_data.get("image_url")
+            producto = Producto.query.get(datos_p["id"])
+            if not producto:
+                producto = Producto(id=datos_p["id"])
+                db.session.add(producto)
+            producto.nombre = datos_p.get("nombre", datos_p.get("name"))
+            producto.categoria = datos_p.get("categoria", datos_p.get("category"))
+            producto.url_imagen = datos_p.get("url_imagen", datos_p.get("image_url"))
 
         # Sincronizar Precios y Stock de Mercados
-        for mp_data in cloud_data.get("market_prices", []):
-            if not mp_data:
+        for datos_pm in (datos_nube.get("precios_mercado") or datos_nube.get("market_prices") or []):
+            if not datos_pm:
                 continue
-            mp = MarketPrice.query.get(mp_data["id"])
-            if not mp:
-                mp = MarketPrice(id=mp_data["id"])
-                db.session.add(mp)
-            mp.market_id = mp_data["market_id"]
-            mp.product_id = mp_data["product_id"]
-            mp.price = float(mp_data["price"])
-            mp.stock = int(mp_data.get("stock", 100))
-            mp.last_updated = _parse_dt(mp_data.get("last_updated"))
+            pm = PrecioMercado.query.get(datos_pm["id"])
+            if not pm:
+                pm = PrecioMercado(id=datos_pm["id"])
+                db.session.add(pm)
+            pm.mercado_id = datos_pm.get("mercado_id", datos_pm.get("market_id"))
+            pm.producto_id = datos_pm.get("producto_id", datos_pm.get("product_id"))
+            pm.precio = float(datos_pm.get("precio", datos_pm.get("price", 0.0)))
+            pm.stock = int(datos_pm.get("stock", 100))
+            pm.ultima_actualizacion = _analizar_fecha(
+                datos_pm.get("ultima_actualizacion", datos_pm.get("last_updated"))
+            )
 
         # Sincronizar Listas de Compras
-        for sl_data in cloud_data.get("shopping_lists", []):
-            if not sl_data:
+        for datos_lc in (datos_nube.get("listas_compras") or datos_nube.get("shopping_lists") or []):
+            if not datos_lc:
                 continue
-            sl = ShoppingList.query.get(sl_data["id"])
-            if not sl:
-                sl = ShoppingList(id=sl_data["id"])
-                db.session.add(sl)
-            sl.user_id = sl_data["user_id"]
-            sl.name = sl_data["name"]
-            sl.created_at = _parse_dt(sl_data.get("created_at"))
+            lc = ListaCompras.query.get(datos_lc["id"])
+            if not lc:
+                lc = ListaCompras(id=datos_lc["id"])
+                db.session.add(lc)
+            lc.usuario_id = datos_lc.get("usuario_id", datos_lc.get("user_id"))
+            lc.nombre = datos_lc.get("nombre", datos_lc.get("name"))
+            lc.fecha_creacion = _analizar_fecha(datos_lc.get("fecha_creacion", datos_lc.get("created_at")))
 
         # Sincronizar Ítems de Listas de Compras
-        cloud_items = [i for i in cloud_data.get("shopping_list_items", []) if i]
-        cloud_item_ids = {i["id"] for i in cloud_items}
-        for existing_item in ShoppingListItem.query.all():
-            if existing_item.id not in cloud_item_ids:
-                db.session.delete(existing_item)
-        for item_data in cloud_items:
-            item = ShoppingListItem.query.get(item_data["id"])
+        items_nube = [i for i in (datos_nube.get("items_lista_compras") or datos_nube.get("shopping_list_items") or []) if i]
+        ids_items_nube = {i["id"] for i in items_nube}
+        for item_existente in ItemListaCompras.query.all():
+            if item_existente.id not in ids_items_nube:
+                db.session.delete(item_existente)
+        for datos_item in items_nube:
+            item = ItemListaCompras.query.get(datos_item["id"])
             if not item:
-                item = ShoppingListItem(id=item_data["id"])
+                item = ItemListaCompras(id=datos_item["id"])
                 db.session.add(item)
-            item.list_id = item_data["list_id"]
-            item.product_id = item_data["product_id"]
-            item.quantity = int(item_data.get("quantity", 1))
+            item.lista_id = datos_item.get("lista_id", datos_item.get("list_id"))
+            item.producto_id = datos_item.get("producto_id", datos_item.get("product_id"))
+            item.cantidad = int(datos_item.get("cantidad", datos_item.get("quantity", 1)))
 
         # Sincronizar Códigos de Descuento
-        for dc_data in cloud_data.get("discount_codes", []):
-            if not dc_data:
+        for datos_cd in (datos_nube.get("codigos_descuento") or datos_nube.get("discount_codes") or []):
+            if not datos_cd:
                 continue
-            dc = DiscountCode.query.get(dc_data["id"])
-            if not dc:
-                dc = DiscountCode(id=dc_data["id"])
-                db.session.add(dc)
-            dc.code = dc_data["code"]
-            dc.user_id = dc_data["user_id"]
-            dc.list_id = dc_data["list_id"]
-            dc.market_id = dc_data.get("market_id")
-            dc.discount_percentage = float(dc_data.get("discount_percentage", 10.0))
-            dc.created_at = _parse_dt(dc_data.get("created_at"))
-            dc.used = bool(dc_data.get("used", False))
-            dc.savings_amount = float(dc_data.get("savings_amount", 0.0))
-            dc.donation_amount = float(dc_data.get("donation_amount", 0.0))
-            dc.total_amount = float(dc_data.get("total_amount", 0.0))
+            cd = CodigoDescuento.query.get(datos_cd["id"])
+            if not cd:
+                cd = CodigoDescuento(id=datos_cd["id"])
+                db.session.add(cd)
+            cd.codigo = datos_cd.get("codigo", datos_cd.get("code"))
+            cd.usuario_id = datos_cd.get("usuario_id", datos_cd.get("user_id"))
+            cd.lista_id = datos_cd.get("lista_id", datos_cd.get("list_id"))
+            cd.mercado_id = datos_cd.get("mercado_id", datos_cd.get("market_id"))
+            cd.porcentaje_descuento = float(datos_cd.get("porcentaje_descuento", datos_cd.get("discount_percentage", 10.0)))
+            cd.fecha_creacion = _analizar_fecha(datos_cd.get("fecha_creacion", datos_cd.get("created_at")))
+            cd.utilizado = bool(datos_cd.get("utilizado", datos_cd.get("used", False)))
+            cd.monto_ahorro = float(datos_cd.get("monto_ahorro", datos_cd.get("savings_amount", 0.0)))
+            cd.monto_donacion = float(datos_cd.get("monto_donacion", datos_cd.get("donation_amount", 0.0)))
+            cd.monto_total = float(datos_cd.get("monto_total", datos_cd.get("total_amount", 0.0)))
 
         db.session.commit()
-        print("[Firebase Sync] Datos sincronizados desde Firebase Realtime Database.")
+        print("[Sincronización Firebase] Datos sincronizados desde Firebase Realtime Database.")
         return True
-    except Exception as exc:
+    except Exception as error:
         db.session.rollback()
-        print(f"[Firebase Sync] Error restaurando datos desde Firebase: {exc}")
+        print(f"[Sincronización Firebase] Error restaurando datos desde Firebase: {error}")
         return False
     finally:
-        _is_restoring = False
+        _esta_restaurando = False
 
 
-def init_firebase_sync(app):
+def inicializar_sincronizacion_firebase(aplicacion):
     """Sincroniza con Firebase al iniciar y tras cada petición que modifique datos."""
-    @app.after_request
-    def _sync_after_request(response):
+    @aplicacion.after_request
+    def _sincronizar_despues_de_peticion(respuesta):
         from flask import request
-        if request.method in ('POST', 'PUT', 'DELETE') and response.status_code in (200, 302):
-            if not _is_restoring:
-                push_to_firebase()
-        return response
+        if request.method in ('POST', 'PUT', 'DELETE') and respuesta.status_code in (200, 302):
+            if not _esta_restaurando:
+                enviar_a_firebase()
+        return respuesta
 
-    with app.app_context():
-        pull_from_firebase()
+    with aplicacion.app_context():
+        traer_de_firebase()

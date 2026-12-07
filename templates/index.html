@@ -10,24 +10,24 @@
     <h1 style="font-size: 3.5rem; margin-bottom: 1rem;">
         Compara para ahorrar <br> <span class="neon-text-alt">Dinero y tiempo</span>
     </h1>
-    <p style="font-size: 1.2rem; color: var(--text-primary); max-width: 600px; margin: 0 auto 3rem;">
+    <p style="font-size: 1.2rem; color: var(--texto-principal); max-width: 600px; margin: 0 auto 3rem;">
         Encontrá los mejores precios en Maipú. Arma tu lista de compras,
         compara entre supermercados y genera descuentos exclusivos.
     </p>
 
-    <div style="display: flex; justify-content: center; gap: 2rem;">
+    <div style="display: flex; justify-content: center; gap: 2rem; flex-wrap: wrap;">
         <div class="card" style="max-width: 350px;">
             <h3 class="neon-text">Para Compradores</h3>
             <p>Busca productos, crea listas de compras y descubre qué mercado te conviene más. ¡Obtené descuentos!</p>
             <br>
-            {% if current_user.is_authenticated %}
-                {% if current_user.role == 'client' %}
-                <a href="{{ url_for('client_home') }}" class="btn-primary" style="display: inline-block;">Ir a Mi Panel</a>
+            {% if usuario_actual.is_authenticated %}
+                {% if usuario_actual.rol == 'cliente' %}
+                <a href="{{ url_for('cliente_inicio') }}" class="btn-primary" style="display: inline-block;">Ir a Mi Panel</a>
                 {% else %}
                 <a href="#" onclick="alert('Ya tienes una sesión abierta como mercado. Cierra sesión para entrar como cliente.'); return false;" class="btn-primary" style="display: inline-block;">Empieza a Ahorrar</a>
                 {% endif %}
             {% else %}
-            <a href="{{ url_for('auth.login') }}" class="btn-primary" style="display: inline-block;">Iniciar Sesión</a>
+            <a href="{{ url_for('autenticacion.iniciar_sesion') }}" class="btn-primary" style="display: inline-block;">Iniciar Sesión</a>
             {% endif %}
         </div>
 
@@ -35,17 +35,17 @@
             <h3 class="neon-text">Para Mercados</h3>
             <p>Subí tu catálogo, actualizá precios y atraé a más clientes de la ciudad mostrando tus promociones.</p>
             <br>
-            {% if current_user.is_authenticated %}
-                {% if current_user.role == 'market' %}
+            {% if usuario_actual.is_authenticated %}
+                {% if usuario_actual.rol == 'mercado' %}
                 <div style="display: flex; flex-direction: column; gap: 0.75rem; align-items: center;">
-                    <a href="{{ url_for('market_dashboard') }}" class="btn-outline" style="display: inline-block; width: 100%; box-sizing: border-box;">Ir a Mi Panel de Mercado</a>
-                    <a href="{{ url_for('market_scan') }}" class="btn-primary" style="display: inline-block; width: 100%; box-sizing: border-box;">Escanear Código de Comprador</a>
+                    <a href="{{ url_for('panel_mercado') }}" class="btn-outline" style="display: inline-block; width: 100%; box-sizing: border-box;">Ir a Mi Panel de Mercado</a>
+                    <a href="{{ url_for('mercado_escanear') }}" class="btn-primary" style="display: inline-block; width: 100%; box-sizing: border-box;">Escanear Código de Comprador</a>
                 </div>
                 {% else %}
                 <a href="#" onclick="alert('Ya tienes una sesión abierta como cliente. Cierra sesión para registrar un mercado.'); return false;" class="btn-outline" style="display: inline-block;">Empezar a Administrar o Registrate</a>
                 {% endif %}
             {% else %}
-            <a href="{{ url_for('auth.login') }}" class="btn-outline" style="display: inline-block;">Iniciar Sesión</a>
+            <a href="{{ url_for('autenticacion.iniciar_sesion') }}" class="btn-outline" style="display: inline-block;">Iniciar Sesión</a>
             {% endif %}
         </div>
     </div>

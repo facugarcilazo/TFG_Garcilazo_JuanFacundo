@@ -1,13 +1,13 @@
 :root {
-    --bg-color: #050814;
-    --card-bg: #111625;
-    --neon-blue: #00f3ff;
-    --neon-blue-dark: #00a8ff;
-    --neon-pink: #ff2a4b;
-    --neon-pink-dark: #cc1d38;
-    --text-primary: #d1d5db;
-    --text-light: #ffffff;
-    --font-main: 'Outfit', sans-serif;
+    --color-fondo: #050814;
+    --fondo-tarjeta: #111625;
+    --azul-neon: #00f3ff;
+    --azul-neon-oscuro: #00a8ff;
+    --rosa-neon: #ff2a4b;
+    --rosa-neon-oscuro: #cc1d38;
+    --texto-principal: #d1d5db;
+    --texto-claro: #ffffff;
+    --fuente-principal: 'Outfit', sans-serif;
 }
 
 * {
@@ -17,46 +17,46 @@
 }
 
 body {
-    background-color: var(--bg-color);
-    color: var(--text-primary);
-    font-family: var(--font-main);
+    background-color: var(--color-fondo);
+    color: var(--texto-principal);
+    font-family: var(--fuente-principal);
     line-height: 1.6;
     min-height: 100vh;
     display: flex;
     flex-direction: column;
 }
 
-/* Typography & Neons */
+/* Tipografía y efectos neón */
 .neon-text {
-    color: var(--neon-blue);
-    text-shadow: 0 0 2px var(--neon-blue), 0 0 6px var(--neon-blue-dark);
+    color: var(--azul-neon);
+    text-shadow: 0 0 2px var(--azul-neon), 0 0 6px var(--azul-neon-oscuro);
 }
 
 .neon-text-alt {
-    color: var(--neon-pink);
-    text-shadow: 0 0 2px var(--neon-pink), 0 0 6px var(--neon-pink-dark);
+    color: var(--rosa-neon);
+    text-shadow: 0 0 2px var(--rosa-neon), 0 0 6px var(--rosa-neon-oscuro);
 }
 
 h1,
 h2,
 h3,
 h4 {
-    color: var(--text-light);
+    color: var(--texto-claro);
     margin-bottom: 1rem;
 }
 
 a {
     text-decoration: none;
-    color: var(--neon-blue);
+    color: var(--azul-neon);
     transition: all 0.3s ease;
 }
 
 a:hover {
-    color: var(--neon-blue-dark);
-    text-shadow: 0 0 8px var(--neon-blue-dark);
+    color: var(--azul-neon-oscuro);
+    text-shadow: 0 0 8px var(--azul-neon-oscuro);
 }
 
-/* Layout */
+/* Diseño principal */
 .container {
     width: 90%;
     max-width: 1200px;
@@ -65,21 +65,21 @@ a:hover {
     flex-grow: 1;
 }
 
-/* Navigation */
+/* Barra de navegación */
 .navbar {
-    background-color: var(--card-bg);
+    background-color: var(--fondo-tarjeta);
     padding: 1rem 5%;
     display: flex;
     justify-content: space-between;
     align-items: center;
-    border-bottom: 2px solid var(--neon-blue-dark);
+    border-bottom: 2px solid var(--azul-neon-oscuro);
     box-shadow: 0 4px 15px rgba(102, 252, 241, 0.1);
 }
 
 .navbar .logo a {
     font-size: 1.5rem;
     font-weight: 700;
-    color: var(--text-light);
+    color: var(--texto-claro);
 }
 
 .nav-links {
@@ -88,7 +88,7 @@ a:hover {
     align-items: center;
 }
 
-/* Buttons */
+/* Botones */
 .btn-primary,
 .btn-outline {
     padding: 0.5rem 1.5rem;
@@ -97,36 +97,36 @@ a:hover {
     cursor: pointer;
     transition: all 0.3s ease;
     border: none;
-    font-family: var(--font-main);
+    font-family: var(--fuente-principal);
     font-size: 1rem;
 }
 
 .btn-primary {
-    background-color: var(--neon-blue);
-    color: var(--bg-color);
-    box-shadow: 0 0 10px var(--neon-blue);
+    background-color: var(--azul-neon);
+    color: var(--color-fondo);
+    box-shadow: 0 0 10px var(--azul-neon);
 }
 
 .btn-primary:hover {
-    background-color: var(--text-light);
-    box-shadow: 0 0 20px var(--text-light);
-    color: var(--bg-color);
+    background-color: var(--texto-claro);
+    box-shadow: 0 0 20px var(--texto-claro);
+    color: var(--color-fondo);
     transform: translateY(-2px);
 }
 
 .btn-outline {
     background-color: transparent;
-    border: 2px solid var(--neon-pink);
-    color: var(--neon-pink);
+    border: 2px solid var(--rosa-neon);
+    color: var(--rosa-neon);
 }
 
 .btn-outline:hover {
-    background-color: var(--neon-pink);
-    color: var(--text-light);
-    box-shadow: 0 0 10px var(--neon-pink);
+    background-color: var(--rosa-neon);
+    color: var(--texto-claro);
+    box-shadow: 0 0 10px var(--rosa-neon);
 }
 
-/* Forms */
+/* Formularios */
 .form-group {
     margin-bottom: 1.5rem;
 }
@@ -136,21 +136,21 @@ a:hover {
     padding: 0.8rem 1rem;
     border-radius: 8px;
     background-color: rgba(31, 40, 51, 0.7);
-    border: 1px solid var(--neon-blue-dark);
-    color: var(--text-light);
-    font-family: var(--font-main);
+    border: 1px solid var(--azul-neon-oscuro);
+    color: var(--texto-claro);
+    font-family: var(--fuente-principal);
     transition: all 0.3s ease;
 }
 
 .form-control:focus {
     outline: none;
-    border-color: var(--neon-blue);
+    border-color: var(--azul-neon);
     box-shadow: 0 0 10px rgba(102, 252, 241, 0.3);
 }
 
-/* Cards */
+/* Tarjetas */
 .card {
-    background-color: var(--card-bg);
+    background-color: var(--fondo-tarjeta);
     border-radius: 12px;
     padding: 2rem;
     border: 1px solid rgba(102, 252, 241, 0.2);
@@ -162,7 +162,7 @@ a:hover {
     box-shadow: 0 10px 20px rgba(102, 252, 241, 0.15);
 }
 
-/* Flash Messages */
+/* Mensajes Flash */
 .flash-messages {
     margin-bottom: 2rem;
 }
@@ -171,13 +171,13 @@ a:hover {
     padding: 1rem;
     border-radius: 8px;
     margin-bottom: 1rem;
-    animation: slideIn 0.3s ease-out;
+    animation: deslizarEntrada 0.3s ease-out;
 }
 
 .alert-success {
     background-color: rgba(102, 252, 241, 0.1);
-    border: 1px solid var(--neon-blue);
-    color: var(--neon-blue);
+    border: 1px solid var(--azul-neon);
+    color: var(--azul-neon);
 }
 
 .alert-error,
@@ -187,8 +187,8 @@ a:hover {
     color: #ff6b6b;
 }
 
-/* Animations */
-@keyframes slideIn {
+/* Animaciones */
+@keyframes deslizarEntrada {
     from {
         opacity: 0;
         transform: translateY(-10px);
@@ -200,7 +200,7 @@ a:hover {
     }
 }
 
-@keyframes fadeIn {
+@keyframes desvanecerEntrada {
     from {
         opacity: 0;
     }
@@ -211,5 +211,5 @@ a:hover {
 }
 
 .fade-in {
-    animation: fadeIn 0.5s ease-out;
+    animation: desvanecerEntrada 0.5s ease-out;
 }

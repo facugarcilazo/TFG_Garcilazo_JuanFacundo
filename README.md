@@ -38,19 +38,19 @@ El prototipo incorpora múltiples capas de seguridad defensiva alineadas a las r
    - Las contraseñas nunca se almacenan en texto plano. Se procesan mediante PBKDF2 (Password-Based Key Derivation Function 2) con función hash SHA-256 y salt criptográfico único por usuario (`generate_password_hash`).
 
 2. **Control de Acceso Basado en Roles (RBAC - Role-Based Access Control):**
-   - El sistema diferencia explícitamente entre roles `'client'` y `'market'`.
-   - Cada ruta protegida valida no solo autenticación activa sino también pertenencia de rol (`if current_user.role != 'market'`), impidiendo escalamiento de privilegios horizontal o vertical.
+   - El sistema diferencia explícitamente entre roles `'cliente'` y `'mercado'`.
+   - Cada ruta protegida valida no solo autenticación activa sino también pertenencia de rol (`if current_user.rol != 'mercado'`), impidiendo escalamiento de privilegios horizontal o vertical.
 
 3. **Aislamiento Multi-Inquilino (Data Isolation & Ownership Verification):**
-   - Los comerciantes solo pueden editar o actualizar precios de su propio local comercial (`if mp.market_id != market.id: abort(403)`).
-   - Los clientes solo pueden manipular o eliminar ítems de su propia lista de compras activa (`if item.shopping_list.user_id == current_user.id`).
+   - Los comerciantes solo pueden editar o actualizar precios de su propio local comercial (`if precio_mercado.mercado_id != mercado.id`).
+   - Los clientes solo pueden manipular o eliminar ítems de su propia lista de compras activa (`if item.lista_compras.usuario_id == current_user.id`).
 
 4. **Verificación Criptográfica de Identidad por Correo:**
    - La activación de cuentas utiliza tokens firmados digitalmente (`URLSafeTimedSerializer`). Los tokens expiran automáticamente tras 3600 segundos (1 hora) y previenen firmas apócrifas o manipuladas.
 
 5. **Protección Transaccional de Cupones (Anti-Replay / Unicidad):**
-   - Cada código generado (`DiscountCode`) posee un identificador alfanumérico único con prefijo `NEON-`.
-   - El sistema valida el estado booleano `used`. Al ser canjeado en caja por el comerciante, se marca irreversiblemente como utilizado, impidiendo reutilización fraudulenta del descuento.
+   - Cada código generado (`CodigoDescuento`) posee un identificador alfanumérico único con prefijo `NEON-`.
+   - El sistema valida el estado booleano `utilizado`. Al ser canjeado en caja por el comerciante, se marca irreversiblemente como utilizado, impidiendo reutilización fraudulenta del descuento.
 
 6. **Sanitización de Archivos Multimedia (Anti-Path Traversal):**
    - La carga de imágenes de nuevos productos pasa por `secure_filename()` de Werkzeug, evitando ataques de cruce de directorios (Path Traversal) hacia rutas del sistema operativo.
@@ -66,10 +66,10 @@ El proyecto sigue una adaptación modular del patrón **Model-View-Controller (M
 
 ```text
 Proyecto Final Seminario Informatica/
-├── models.py             # Capa de Modelos (Entidades User, Market, Product, MarketPrice, DiscountCode, etc.)
-├── app.py                # Controlador Principal (Rutas de negocio, cliente, tienda, órdenes y mercado)
-├── auth.py               # Controlador de Autenticación (Blueprint /auth: login, registro, verificación)
-├── firebase_sync.py      # Módulo de sincronización y respaldo bidireccional en Firebase Cloud
+├── models.py             # Capa de Modelos (Entidades Usuario, Mercado, Producto, PrecioMercado, CodigoDescuento, etc.)
+├── app.py                # Controlador Principal (Rutas de negocio, cliente, tienda, pedidos y mercado)
+├── auth.py               # Controlador de Autenticación (Blueprint /autenticacion: iniciar_sesion, registro, verificar_correo)
+├── firebase_sync.py      # Módulo de sincronización y respaldo bidireccional en Firebase Cloud (/maipu_ahorra_bd)
 ├── seed.py               # Script de inicialización con 22 productos de la canasta básica e imágenes
 ├── requirements.txt      # Manifiesto de dependencias Python
 ├── instance/

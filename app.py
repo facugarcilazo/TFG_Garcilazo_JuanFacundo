@@ -1,500 +1,526 @@
 import os
-from flask import Flask
-from models import db
+from datetime import datetime
+import string
+import random
+from flask import Flask, render_template, redirect, url_for, flash, request, current_app, jsonify
 from flask_login import LoginManager, login_required, current_user
 from flask_mail import Mail
+from werkzeug.utils import secure_filename
+from models import (
+    db,
+    Usuario,
+    Mercado,
+    Producto,
+    PrecioMercado,
+    ListaCompras,
+    ItemListaCompras,
+    CodigoDescuento,
+)
 
-mail = Mail()
+correo_instancia = Mail()
 
-def create_app():
-    app = Flask(__name__)
-    app.config['SECRET_KEY'] = 'neon-market-secret-key-123'
-    app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///market.db'
-    app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
-    
+
+def crear_aplicacion():
+    aplicacion = Flask(__name__)
+    aplicacion.config['SECRET_KEY'] = 'neon-market-secret-key-123'
+    aplicacion.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///market.db'
+    aplicacion.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
+
     # Directorio para subir imágenes
-    UPLOAD_FOLDER = os.path.join(app.root_path, 'static', 'imagenes', 'productos')
-    os.makedirs(UPLOAD_FOLDER, exist_ok=True)
-    app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
+    carpeta_subidas = os.path.join(aplicacion.root_path, 'static', 'imagenes', 'productos')
+    os.makedirs(carpeta_subidas, exist_ok=True)
+    aplicacion.config['CARPETA_SUBIDAS'] = carpeta_subidas
 
     # Configuración de Flask-Mail (Modo simulado por defecto para evitar errores si no hay credenciales)
-    app.config['MAIL_SERVER'] = 'smtp.gmail.com'
-    app.config['MAIL_PORT'] = 587
-    app.config['MAIL_USE_TLS'] = True
-    app.config['MAIL_USERNAME'] = 'tu_correo@gmail.com' # Reemplazar con credenciales reales
-    app.config['MAIL_PASSWORD'] = 'tu_contraseña'       # Reemplazar con credenciales reales
-    app.config['MAIL_SUPPRESS_SEND'] = True # Puesto en True para que solo imprima en consola (evita fallo sin credenciales)
-    
-    mail.init_app(app)
+    aplicacion.config['MAIL_SERVER'] = 'smtp.gmail.com'
+    aplicacion.config['MAIL_PORT'] = 587
+    aplicacion.config['MAIL_USE_TLS'] = True
+    aplicacion.config['MAIL_USERNAME'] = 'tu_correo@gmail.com'  # Reemplazar con credenciales reales
+    aplicacion.config['MAIL_PASSWORD'] = 'tu_contraseña'        # Reemplazar con credenciales reales
+    aplicacion.config['MAIL_SUPPRESS_SEND'] = True  # Puesto en True para que solo imprima en consola
 
-    db.init_app(app)
+    correo_instancia.init_app(aplicacion)
+    db.init_app(aplicacion)
 
-    login_manager = LoginManager()
-    login_manager.login_view = 'auth.login'
-    login_manager.init_app(app)
+    gestor_sesion = LoginManager()
+    gestor_sesion.login_view = 'autenticacion.iniciar_sesion'
+    gestor_sesion.init_app(aplicacion)
 
-    @login_manager.user_loader
-    def load_user(user_id):
-        from models import User
-        return User.query.get(int(user_id))
+    @gestor_sesion.user_loader
+    def cargar_usuario(usuario_id):
+        return Usuario.query.get(int(usuario_id))
 
-    # Registrar blueprints cuando se crean
-    from auth import auth_bp
-    app.register_blueprint(auth_bp, url_prefix='/auth')
+    @aplicacion.context_processor
+    def inyectar_usuario_actual():
+        return dict(usuario_actual=current_user)
 
-    @app.route('/')
-    def index():
-        from flask import render_template
+    # Registrar blueprints
+    from auth import autenticacion_bp
+    aplicacion.register_blueprint(autenticacion_bp, url_prefix='/autenticacion')
+
+    @aplicacion.route('/')
+    def inicio():
         return render_template('index.html')
 
-    @app.route('/market')
+    @aplicacion.route('/mercado')
     @login_required
-    def market_dashboard():
-        from flask import render_template
-        if current_user.role != 'market':
-            from flask import redirect, url_for, flash
-            return redirect(url_for('index'))
-            
-        from models import Product, MarketPrice, DiscountCode
-        all_products = Product.query.all()
-        
-        # la lógica de mercado asume que el usuario tiene un mercado asociado
-        market = current_user.markets[0]
-        market_prices = MarketPrice.query.filter_by(market_id=market.id).all()
-        
-        # --- BI METRICS ---
-        from datetime import datetime
-        current_month = datetime.utcnow().month
-        
-        codes = DiscountCode.query.filter_by(market_id=market.id).all()
-        
-        total_won_lists = len(codes)
-        total_potential_revenue = sum(c.total_amount for c in codes)
-        unique_clients = len(set(c.user_id for c in codes))
-        
-        # Monthly stats
-        monthly_codes = [c for c in codes if c.created_at.month == current_month]
-        monthly_won_lists = len(monthly_codes)
-        monthly_revenue = sum(c.total_amount for c in monthly_codes)
-        monthly_unique_clients = len(set(c.user_id for c in monthly_codes))
-        
-        bi_stats = {
-            'total_won_lists': total_won_lists,
-            'total_revenue': total_potential_revenue,
-            'unique_clients': unique_clients,
-            'monthly_won_lists': monthly_won_lists,
-            'monthly_revenue': monthly_revenue,
-            'monthly_unique_clients': monthly_unique_clients
-        }
-        
-        return render_template('panel_mercado.html', all_products=all_products, market_prices=market_prices, bi_stats=bi_stats)
+    def panel_mercado():
+        if current_user.rol != 'mercado':
+            return redirect(url_for('inicio'))
 
-    @app.route('/market/update_price', methods=['POST'])
+        todos_productos = Producto.query.all()
+
+        # La lógica asume que el usuario tiene un mercado asociado
+        mercado = current_user.mercados[0]
+        precios_mercado = PrecioMercado.query.filter_by(mercado_id=mercado.id).all()
+
+        # --- MÉTRICAS DE INTELIGENCIA DE NEGOCIO (BI) ---
+        mes_actual = datetime.utcnow().month
+        codigos = CodigoDescuento.query.filter_by(mercado_id=mercado.id).all()
+
+        total_listas_ganadas = len(codigos)
+        total_ingresos_potenciales = sum(c.monto_total for c in codigos)
+        clientes_unicos = len(set(c.usuario_id for c in codigos))
+
+        # Estadísticas mensuales
+        codigos_mensuales = [c for c in codigos if c.fecha_creacion.month == mes_actual]
+        listas_ganadas_mes = len(codigos_mensuales)
+        ingresos_mes = sum(c.monto_total for c in codigos_mensuales)
+        clientes_unicos_mes = len(set(c.usuario_id for c in codigos_mensuales))
+
+        estadisticas_bi = {
+            'total_listas_ganadas': total_listas_ganadas,
+            'total_ingresos': total_ingresos_potenciales,
+            'clientes_unicos': clientes_unicos,
+            'listas_ganadas_mes': listas_ganadas_mes,
+            'ingresos_mes': ingresos_mes,
+            'clientes_unicos_mes': clientes_unicos_mes,
+        }
+
+        return render_template(
+            'panel_mercado.html',
+            todos_productos=todos_productos,
+            precios_mercado=precios_mercado,
+            estadisticas_bi=estadisticas_bi,
+        )
+
+    @aplicacion.route('/mercado/actualizar_precio', methods=['POST'])
     @login_required
-    def market_update_price():
-        from flask import request, redirect, url_for, flash, current_app
-        from werkzeug.utils import secure_filename
-        import os
-        
-        if current_user.role != 'market':
-            return redirect(url_for('index'))
-            
-        product_mode = request.form.get('product_mode')
-        price = request.form.get('price')
+    def mercado_actualizar_precio():
+        if current_user.rol != 'mercado':
+            return redirect(url_for('inicio'))
+
+        modo_producto = request.form.get('modo_producto')
+        precio = request.form.get('precio')
         stock = request.form.get('stock', 100, type=int)
-        
-        from models import Product, MarketPrice
-        market = current_user.markets[0]
-        
-        if product_mode == 'existing':
-            product_id = request.form.get('product_id')
-            if not product_id:
+
+        mercado = current_user.mercados[0]
+
+        if modo_producto == 'existente':
+            producto_id = request.form.get('producto_id')
+            if not producto_id:
                 flash('Debe seleccionar un producto.', 'error')
-                return redirect(url_for('market_dashboard'))
+                return redirect(url_for('panel_mercado'))
         else:
-            new_name = request.form.get('new_product_name')
-            new_category = request.form.get('new_product_category')
-            image_file = request.files.get('new_product_image')
-            
-            if not new_name or not new_category:
+            nuevo_nombre = request.form.get('nuevo_nombre_producto')
+            nueva_categoria = request.form.get('nueva_categoria_producto')
+            archivo_imagen = request.files.get('nueva_imagen_producto')
+
+            if not nuevo_nombre or not nueva_categoria:
                 flash('Nombre y categoría son requeridos para un nuevo producto.', 'error')
-                return redirect(url_for('market_dashboard'))
-                
-            image_url = None
-            if image_file and image_file.filename != '':
-                filename = secure_filename(image_file.filename)
-                # Asegurar un nombre único si se desea, o simplemente usar el provisto
-                save_path = os.path.join(current_app.config['UPLOAD_FOLDER'], filename)
-                image_file.save(save_path)
-                image_url = f'imagenes/productos/{filename}'
-                
-            new_prod = Product(name=new_name, category=new_category, image_url=image_url)
-            db.session.add(new_prod)
-            db.session.flush() # para obtener el ID
-            product_id = new_prod.id
-            
-        # comprobar si el precio ya existe
-        mp = MarketPrice.query.filter_by(market_id=market.id, product_id=product_id).first()
-        if mp:
-            mp.price = float(price)
-            mp.stock = stock
-            from datetime import datetime
-            mp.last_updated = datetime.utcnow()
+                return redirect(url_for('panel_mercado'))
+
+            url_imagen = None
+            if archivo_imagen and archivo_imagen.filename != '':
+                nombre_archivo = secure_filename(archivo_imagen.filename)
+                ruta_guardado = os.path.join(current_app.config['CARPETA_SUBIDAS'], nombre_archivo)
+                archivo_imagen.save(ruta_guardado)
+                url_imagen = f'imagenes/productos/{nombre_archivo}'
+
+            nuevo_producto = Producto(nombre=nuevo_nombre, categoria=nueva_categoria, url_imagen=url_imagen)
+            db.session.add(nuevo_producto)
+            db.session.flush()  # Para obtener el ID autogenerado
+            producto_id = nuevo_producto.id
+
+        # Comprobar si el precio ya existe para ese mercado
+        precio_mercado = PrecioMercado.query.filter_by(mercado_id=mercado.id, producto_id=producto_id).first()
+        if precio_mercado:
+            precio_mercado.precio = float(precio)
+            precio_mercado.stock = stock
+            precio_mercado.ultima_actualizacion = datetime.utcnow()
         else:
-            new_price = MarketPrice(market_id=market.id, product_id=product_id, price=float(price), stock=stock)
-            db.session.add(new_price)
-            
+            nuevo_precio = PrecioMercado(
+                mercado_id=mercado.id,
+                producto_id=producto_id,
+                precio=float(precio),
+                stock=stock,
+            )
+            db.session.add(nuevo_precio)
+
         db.session.commit()
         flash('Precio y producto actualizados correctamente', 'success')
-        return redirect(url_for('market_dashboard'))
+        return redirect(url_for('panel_mercado'))
 
-    @app.route('/market/edit_product/<int:mp_id>', methods=['POST'])
+    @aplicacion.route('/mercado/editar_producto/<int:precio_mercado_id>', methods=['POST'])
     @login_required
-    def market_edit_product(mp_id):
-        from flask import request, redirect, url_for, flash
-        from models import Product, MarketPrice, ShoppingListItem
-        from datetime import datetime
-        
-        if current_user.role != 'market':
-            return redirect(url_for('index'))
-            
-        market = current_user.markets[0]
-        mp = MarketPrice.query.get_or_404(mp_id)
-        
-        if mp.market_id != market.id:
+    def mercado_editar_producto(precio_mercado_id):
+        if current_user.rol != 'mercado':
+            return redirect(url_for('inicio'))
+
+        mercado = current_user.mercados[0]
+        precio_mercado = PrecioMercado.query.get_or_404(precio_mercado_id)
+
+        if precio_mercado.mercado_id != mercado.id:
             flash('No tienes permiso para editar este registro.', 'error')
-            return redirect(url_for('market_dashboard'))
-            
-        new_product_id = request.form.get('product_id', type=int)
-        new_name = request.form.get('product_name', '').strip()
-        new_price = request.form.get('price', type=float)
-        new_stock = request.form.get('stock', type=int)
-        
-        product = mp.product
-        old_product_id = product.id
-        
-        if not new_name or new_price is None or new_stock is None or not new_product_id:
+            return redirect(url_for('panel_mercado'))
+
+        nuevo_producto_id = request.form.get('producto_id', type=int)
+        nuevo_nombre = request.form.get('nombre_producto', '').strip()
+        nuevo_precio = request.form.get('precio', type=float)
+        nuevo_stock = request.form.get('stock', type=int)
+
+        producto = precio_mercado.producto
+        producto_id_anterior = producto.id
+
+        if not nuevo_nombre or nuevo_precio is None or nuevo_stock is None or not nuevo_producto_id:
             flash('Todos los campos (ID, Nombre, Precio y Stock) son obligatorios.', 'error')
-            return redirect(url_for('market_dashboard'))
-            
+            return redirect(url_for('panel_mercado'))
+
         # Si el usuario modificó el ID del producto, validar que no esté ocupado
-        if new_product_id != old_product_id:
-            existing_prod = Product.query.get(new_product_id)
-            if existing_prod:
-                flash(f'El ID de producto {new_product_id} ya está en uso por "{existing_prod.name}".', 'error')
-                return redirect(url_for('market_dashboard'))
-                
+        if nuevo_producto_id != producto_id_anterior:
+            producto_existente = Producto.query.get(nuevo_producto_id)
+            if producto_existente:
+                flash(f'El ID de producto {nuevo_producto_id} ya está en uso por "{producto_existente.nombre}".', 'error')
+                return redirect(url_for('panel_mercado'))
+
             # Actualizar referencias al nuevo ID de producto
-            MarketPrice.query.filter_by(product_id=old_product_id).update({'product_id': new_product_id})
-            ShoppingListItem.query.filter_by(product_id=old_product_id).update({'product_id': new_product_id})
-            product.id = new_product_id
-            
-        product.name = new_name
-        mp.price = new_price
-        mp.stock = new_stock
-        mp.last_updated = datetime.utcnow()
-        
+            PrecioMercado.query.filter_by(producto_id=producto_id_anterior).update({'producto_id': nuevo_producto_id})
+            ItemListaCompras.query.filter_by(producto_id=producto_id_anterior).update({'producto_id': nuevo_producto_id})
+            producto.id = nuevo_producto_id
+
+        producto.nombre = nuevo_nombre
+        precio_mercado.precio = nuevo_precio
+        precio_mercado.stock = nuevo_stock
+        precio_mercado.ultima_actualizacion = datetime.utcnow()
+
         db.session.commit()
         flash('Producto actualizado correctamente (ID, nombre, precio y stock).', 'success')
-        return redirect(url_for('market_dashboard'))
+        return redirect(url_for('panel_mercado'))
 
-    @app.route('/market/scan')
+    @aplicacion.route('/mercado/escanear')
     @login_required
-    def market_scan():
-        from flask import render_template, redirect, url_for, request, flash
-        from models import DiscountCode, MarketPrice, User
-        if current_user.role != 'market':
-            return redirect(url_for('index'))
-            
-        market = current_user.markets[0]
-        code_str = request.args.get('code', '').strip().upper()
-        scanned_code = None
-        order_items = []
+    def mercado_escanear():
+        if current_user.rol != 'mercado':
+            return redirect(url_for('inicio'))
+
+        mercado = current_user.mercados[0]
+        codigo_texto = request.args.get('codigo', '').strip().upper()
+        codigo_escaneado = None
+        items_pedido = []
         subtotal = 0.0
-        discount_amount = 0.0
-        final_total = 0.0
-        buyer_user = None
-        
-        if code_str:
-            scanned_code = DiscountCode.query.filter_by(code=code_str).first()
-            if not scanned_code:
-                flash(f'No se encontró ningún pedido con el código "{code_str}".', 'error')
+        monto_descuento = 0.0
+        total_final = 0.0
+        usuario_comprador = None
+
+        if codigo_texto:
+            codigo_escaneado = CodigoDescuento.query.filter_by(codigo=codigo_texto).first()
+            if not codigo_escaneado:
+                flash(f'No se encontró ningún pedido con el código "{codigo_texto}".', 'error')
             else:
-                buyer_user = User.query.get(scanned_code.user_id)
-                target_market_id = scanned_code.market_id or market.id
-                
-                if scanned_code.shopping_list:
-                    for item in scanned_code.shopping_list.items:
-                        mp = MarketPrice.query.filter_by(market_id=target_market_id, product_id=item.product_id).first()
-                        unit_price = mp.price if mp else 0.0
-                        line_total = unit_price * item.quantity
-                        subtotal += line_total
-                        order_items.append({
-                            'name': item.product.name,
-                            'category': item.product.category,
-                            'quantity': item.quantity,
-                            'unit_price': unit_price,
-                            'line_total': line_total
+                usuario_comprador = Usuario.query.get(codigo_escaneado.usuario_id)
+                mercado_objetivo_id = codigo_escaneado.mercado_id or mercado.id
+
+                if codigo_escaneado.lista_compras:
+                    for item in codigo_escaneado.lista_compras.items:
+                        precio_mercado = PrecioMercado.query.filter_by(
+                            mercado_id=mercado_objetivo_id,
+                            producto_id=item.producto_id,
+                        ).first()
+                        precio_unitario = precio_mercado.precio if precio_mercado else 0.0
+                        total_linea = precio_unitario * item.cantidad
+                        subtotal += total_linea
+                        items_pedido.append({
+                            'nombre': item.producto.nombre,
+                            'categoria': item.producto.categoria,
+                            'cantidad': item.cantidad,
+                            'precio_unitario': precio_unitario,
+                            'total_linea': total_linea,
                         })
-                
-                if subtotal == 0.0 and scanned_code.total_amount > 0:
-                    subtotal = scanned_code.total_amount
-                    
-                discount_amount = subtotal * (scanned_code.discount_percentage / 100.0)
-                final_total = subtotal - discount_amount
 
-        return render_template('escanear_codigo.html',
-                               market=market,
-                               code_str=code_str,
-                               scanned_code=scanned_code,
-                               buyer_user=buyer_user,
-                               order_items=order_items,
-                               subtotal=subtotal,
-                               discount_amount=discount_amount,
-                               final_total=final_total)
+                if subtotal == 0.0 and codigo_escaneado.monto_total > 0:
+                    subtotal = codigo_escaneado.monto_total
 
-    @app.route('/market/scan/confirm/<int:code_id>', methods=['POST'])
+                monto_descuento = subtotal * (codigo_escaneado.porcentaje_descuento / 100.0)
+                total_final = subtotal - monto_descuento
+
+        return render_template(
+            'escanear_codigo.html',
+            mercado=mercado,
+            codigo_texto=codigo_texto,
+            codigo_escaneado=codigo_escaneado,
+            usuario_comprador=usuario_comprador,
+            items_pedido=items_pedido,
+            subtotal=subtotal,
+            monto_descuento=monto_descuento,
+            total_final=total_final,
+        )
+
+    @aplicacion.route('/mercado/escanear/confirmar/<int:codigo_id>', methods=['POST'])
     @login_required
-    def market_confirm_code(code_id):
-        from flask import redirect, url_for, flash
-        from models import DiscountCode
-        if current_user.role != 'market':
-            return redirect(url_for('index'))
-            
-        code = DiscountCode.query.get_or_404(code_id)
-        if code.used:
-            flash(f'El código {code.code} ya había sido utilizado anteriormente.', 'error')
+    def mercado_confirmar_codigo(codigo_id):
+        if current_user.rol != 'mercado':
+            return redirect(url_for('inicio'))
+
+        codigo = CodigoDescuento.query.get_or_404(codigo_id)
+        if codigo.utilizado:
+            flash(f'El código {codigo.codigo} ya había sido utilizado anteriormente.', 'error')
         else:
-            code.used = True
+            codigo.utilizado = True
             db.session.commit()
-            flash(f'¡Venta aceptada! El código {code.code} fue canjeado con éxito.', 'success')
-            
-        return redirect(url_for('market_scan'))
+            flash(f'¡Venta aceptada! El código {codigo.codigo} fue canjeado con éxito.', 'success')
 
-    @app.route('/client')
-    @login_required
-    def client_home():
-        from flask import render_template, redirect, url_for
-        if current_user.role != 'client':
-            return redirect(url_for('index'))
-            
-        from models import DiscountCode
-        from datetime import datetime
-        current_month = datetime.utcnow().month
-        
-        codes = DiscountCode.query.filter_by(user_id=current_user.id).all()
-        
-        monthly_savings = 0.0
-        total_donated = 0.0
-        total_km_saved = 0
-        total_time_saved = 0
-        
-        for code in codes:
-            if code.created_at.month == current_month:
-                monthly_savings += code.savings_amount
-                total_donated += code.donation_amount
-                total_km_saved += 5
-                total_time_saved += 30
-                
-        return render_template('cliente_inicio.html', 
-                               monthly_savings=monthly_savings,
-                               total_km_saved=total_km_saved,
-                               total_time_saved=total_time_saved,
-                               total_donated=total_donated)
+        return redirect(url_for('mercado_escanear'))
 
-    @app.route('/client/orders')
+    @aplicacion.route('/cliente')
     @login_required
-    def client_orders():
-        from flask import render_template, redirect, url_for
-        if current_user.role != 'client':
-            return redirect(url_for('index'))
-            
-        from models import DiscountCode
-        discount_codes = DiscountCode.query.filter_by(user_id=current_user.id).order_by(DiscountCode.created_at.desc()).all()
-        return render_template('cliente_pedidos.html', discount_codes=discount_codes)
+    def cliente_inicio():
+        if current_user.rol != 'cliente':
+            return redirect(url_for('inicio'))
 
-    @app.route('/client/shop')
+        mes_actual = datetime.utcnow().month
+        codigos = CodigoDescuento.query.filter_by(usuario_id=current_user.id).all()
+
+        ahorro_mensual = 0.0
+        total_donado = 0.0
+        total_km_ahorrados = 0
+        total_tiempo_ahorrado = 0
+
+        for codigo in codigos:
+            if codigo.fecha_creacion.month == mes_actual:
+                ahorro_mensual += codigo.monto_ahorro
+                total_donado += codigo.monto_donacion
+                total_km_ahorrados += 5
+                total_tiempo_ahorrado += 30
+
+        return render_template(
+            'cliente_inicio.html',
+            ahorro_mensual=ahorro_mensual,
+            total_km_ahorrados=total_km_ahorrados,
+            total_tiempo_ahorrado=total_tiempo_ahorrado,
+            total_donado=total_donado,
+        )
+
+    @aplicacion.route('/cliente/pedidos')
     @login_required
-    def client_shop():
-        from flask import render_template, request, redirect, url_for, flash
-        if current_user.role != 'client':
-            return redirect(url_for('index'))
-            
-        from models import Product, ShoppingList, DiscountCode, Market, MarketPrice
-        q = request.args.get('q', '')
-        
-        if q:
-            products = Product.query.filter(Product.name.ilike(f'%{q}%') | Product.category.ilike(f'%{q}%')).all()
+    def cliente_pedidos():
+        if current_user.rol != 'cliente':
+            return redirect(url_for('inicio'))
+
+        codigos_descuento = (
+            CodigoDescuento.query.filter_by(usuario_id=current_user.id)
+            .order_by(CodigoDescuento.fecha_creacion.desc())
+            .all()
+        )
+        return render_template('cliente_pedidos.html', codigos_descuento=codigos_descuento)
+
+    @aplicacion.route('/cliente/tienda')
+    @login_required
+    def cliente_tienda():
+        if current_user.rol != 'cliente':
+            return redirect(url_for('inicio'))
+
+        consulta = request.args.get('consulta', '')
+
+        if consulta:
+            productos = Producto.query.filter(
+                Producto.nombre.ilike(f'%{consulta}%') | Producto.categoria.ilike(f'%{consulta}%')
+            ).all()
         else:
-            products = Product.query.all()
-            
-        # Obtener o crear lista de compras activa (la que aún no ha sido confirmada por un código de descuento)
-        active_list = ShoppingList.query.filter_by(user_id=current_user.id).order_by(ShoppingList.id.desc()).first()
-        if not active_list or len(active_list.discount_codes) > 0:
-            active_list = ShoppingList(user_id=current_user.id, name="Mi Lista")
-            db.session.add(active_list)
+            productos = Producto.query.all()
+
+        # Obtener o crear lista de compras activa (la que aún no tiene código de descuento)
+        lista_activa = (
+            ListaCompras.query.filter_by(usuario_id=current_user.id)
+            .order_by(ListaCompras.id.desc())
+            .first()
+        )
+        if not lista_activa or len(lista_activa.codigos_descuento) > 0:
+            lista_activa = ListaCompras(usuario_id=current_user.id, nombre="Mi Lista")
+            db.session.add(lista_activa)
             db.session.commit()
-            
-        # Lógica de comparación: sumar totales por mercado
-        market_totals = []
-        if active_list.items:
-            markets = Market.query.all()
-            for m in markets:
-                total = 0
-                has_all_items = True
-                for item in active_list.items:
-                    mp = MarketPrice.query.filter_by(market_id=m.id, product_id=item.product_id).first()
-                    if mp:
-                        total += mp.price * item.quantity
+
+        # Lógica de comparación de canasta completa: sumar totales por mercado
+        totales_mercados = []
+        if lista_activa.items:
+            mercados = Mercado.query.all()
+            for mercado in mercados:
+                total = 0.0
+                tiene_todos_items = True
+                for item in lista_activa.items:
+                    precio_mercado = PrecioMercado.query.filter_by(
+                        mercado_id=mercado.id,
+                        producto_id=item.producto_id,
+                    ).first()
+                    if precio_mercado:
+                        total += precio_mercado.precio * item.cantidad
                     else:
-                        has_all_items = False
+                        tiene_todos_items = False
                         break
-                if has_all_items:
-                    market_totals.append({'market_name': m.name, 'total': total})
-            
-            # Ordenar por el más barato
-            market_totals.sort(key=lambda x: x['total'])
-            
-        return render_template('cliente_tienda.html', 
-                               products=products, 
-                               active_list=active_list, 
-                               market_totals=market_totals)
+                if tiene_todos_items:
+                    totales_mercados.append({'nombre_mercado': mercado.nombre, 'total': total})
 
-    @app.route('/client/add', methods=['POST'])
+            # Ordenar del más barato al más caro
+            totales_mercados.sort(key=lambda x: x['total'])
+
+        return render_template(
+            'cliente_tienda.html',
+            productos=productos,
+            lista_activa=lista_activa,
+            totales_mercados=totales_mercados,
+        )
+
+    @aplicacion.route('/cliente/agregar', methods=['POST'])
     @login_required
-    def client_add_to_list():
-        from flask import request, redirect, url_for, flash
-        if current_user.role != 'client':
-            return redirect(url_for('index'))
-            
-        product_id = request.form.get('product_id')
-        quantity = int(request.form.get('quantity', 1))
-        
-        from models import ShoppingList, ShoppingListItem
-        active_list = ShoppingList.query.filter_by(user_id=current_user.id).order_by(ShoppingList.id.desc()).first()
-        
-        # Comprobar si el artículo existe en la lista
-        existing_item = ShoppingListItem.query.filter_by(list_id=active_list.id, product_id=product_id).first()
-        if existing_item:
-            existing_item.quantity += quantity
+    def cliente_agregar_a_lista():
+        if current_user.rol != 'cliente':
+            return redirect(url_for('inicio'))
+
+        producto_id = request.form.get('producto_id')
+        cantidad = int(request.form.get('cantidad', 1))
+
+        lista_activa = (
+            ListaCompras.query.filter_by(usuario_id=current_user.id)
+            .order_by(ListaCompras.id.desc())
+            .first()
+        )
+
+        # Comprobar si el artículo ya existe en la lista activa
+        item_existente = ItemListaCompras.query.filter_by(
+            lista_id=lista_activa.id,
+            producto_id=producto_id,
+        ).first()
+        if item_existente:
+            item_existente.cantidad += cantidad
         else:
-            new_item = ShoppingListItem(list_id=active_list.id, product_id=product_id, quantity=quantity)
-            db.session.add(new_item)
-            
+            nuevo_item = ItemListaCompras(
+                lista_id=lista_activa.id,
+                producto_id=producto_id,
+                cantidad=cantidad,
+            )
+            db.session.add(nuevo_item)
+
         db.session.commit()
         flash('Producto agregado a la lista!', 'success')
-        return redirect(url_for('client_shop'))
+        return redirect(url_for('cliente_tienda'))
 
-    @app.route('/client/remove/<int:item_id>', methods=['POST'])
+    @aplicacion.route('/cliente/eliminar/<int:item_id>', methods=['POST'])
     @login_required
-    def client_remove_item(item_id):
-        from flask import redirect, url_for
-        from models import ShoppingListItem
-        item = ShoppingListItem.query.get(item_id)
-        if item and item.shopping_list.user_id == current_user.id:
+    def cliente_eliminar_item(item_id):
+        item = ItemListaCompras.query.get(item_id)
+        if item and item.lista_compras.usuario_id == current_user.id:
             db.session.delete(item)
             db.session.commit()
-        return redirect(url_for('client_shop'))
+        return redirect(url_for('cliente_tienda'))
 
-    @app.route('/client/confirm', methods=['POST'])
+    @aplicacion.route('/cliente/confirmar', methods=['POST'])
     @login_required
-    def client_confirm_list():
-        from flask import redirect, url_for, flash, request
-        from models import ShoppingList, DiscountCode, Market, MarketPrice
-        import string
-        import random
-        
-        active_list = ShoppingList.query.filter_by(user_id=current_user.id).order_by(ShoppingList.id.desc()).first()
-        if active_list and active_list.items:
-            # Calcular ahorros
-            markets = Market.query.all()
-            totals = []
-            for m in markets:
-                t = 0
-                has_all = True
-                for item in active_list.items:
-                    mp = MarketPrice.query.filter_by(market_id=m.id, product_id=item.product_id).first()
-                    if mp:
-                        t += mp.price * item.quantity
+    def cliente_confirmar_lista():
+        lista_activa = (
+            ListaCompras.query.filter_by(usuario_id=current_user.id)
+            .order_by(ListaCompras.id.desc())
+            .first()
+        )
+        if lista_activa and lista_activa.items:
+            # Calcular ahorros comparando todos los mercados con canasta completa
+            mercados = Mercado.query.all()
+            totales = []
+            for mercado in mercados:
+                total_mercado = 0.0
+                tiene_todos = True
+                for item in lista_activa.items:
+                    precio_mercado = PrecioMercado.query.filter_by(
+                        mercado_id=mercado.id,
+                        producto_id=item.producto_id,
+                    ).first()
+                    if precio_mercado:
+                        total_mercado += precio_mercado.precio * item.cantidad
                     else:
-                        has_all = False
+                        tiene_todos = False
                         break
-                if has_all:
-                    totals.append({'market_id': m.id, 'total': t})
-            
-            savings = 0.0
-            cheapest_total = min([x['total'] for x in totals]) if totals else 0.0
-            cheapest_market_id = next((x['market_id'] for x in totals if x['total'] == cheapest_total), None)
-            
-            if len(totals) >= 2:
-                savings = max([x['total'] for x in totals]) - min([x['total'] for x in totals])
-                
-            # Generar código de descuento
-            code_str = 'NEON-' + ''.join(random.choices(string.ascii_uppercase + string.digits, k=6))
-            new_code = DiscountCode(
-                code=code_str, 
-                user_id=current_user.id, 
-                list_id=active_list.id, 
-                market_id=cheapest_market_id,
-                discount_percentage=10.0, 
-                savings_amount=savings,
-                total_amount=cheapest_total
+                if tiene_todos:
+                    totales.append({'mercado_id': mercado.id, 'total': total_mercado})
+
+            ahorro = 0.0
+            total_mas_barato = min([x['total'] for x in totales]) if totales else 0.0
+            mercado_mas_barato_id = next(
+                (x['mercado_id'] for x in totales if x['total'] == total_mas_barato),
+                None,
             )
-            db.session.add(new_code)
+
+            if len(totales) >= 2:
+                ahorro = max([x['total'] for x in totales]) - min([x['total'] for x in totales])
+
+            # Generar código único de descuento
+            codigo_texto = 'NEON-' + ''.join(random.choices(string.ascii_uppercase + string.digits, k=6))
+            nuevo_codigo = CodigoDescuento(
+                codigo=codigo_texto,
+                usuario_id=current_user.id,
+                lista_id=lista_activa.id,
+                mercado_id=mercado_mas_barato_id,
+                porcentaje_descuento=10.0,
+                monto_ahorro=ahorro,
+                monto_total=total_mas_barato,
+            )
+            db.session.add(nuevo_codigo)
             db.session.commit()
-            flash(f'¡Lista confirmada! Tu código es {code_str}', 'success')
-            return redirect(url_for('client_view_code', code_id=new_code.id))
-            
-        return redirect(url_for('client_shop'))
+            flash(f'¡Lista confirmada! Tu código es {codigo_texto}', 'success')
+            return redirect(url_for('cliente_ver_codigo', codigo_id=nuevo_codigo.id))
 
-    @app.route('/client/code/<int:code_id>')
-    @login_required
-    def client_view_code(code_id):
-        from flask import render_template, redirect, url_for
-        from models import DiscountCode
-        code = DiscountCode.query.get_or_404(code_id)
-        if code.user_id != current_user.id:
-            return redirect(url_for('client_home'))
-            
-        return render_template('codigo_descuento.html', code=code)
+        return redirect(url_for('cliente_tienda'))
 
-    @app.route('/client/donate/<int:code_id>', methods=['POST'])
+    @aplicacion.route('/cliente/codigo/<int:codigo_id>')
     @login_required
-    def client_donate(code_id):
-        from flask import redirect, url_for, flash, request
-        from models import DiscountCode
-        code = DiscountCode.query.get_or_404(code_id)
-        if code.user_id != current_user.id:
-            return redirect(url_for('client_home'))
-            
-        donation_type = request.form.get('donation_type')
-        if donation_type == 'savings':
-            code.donation_amount = code.savings_amount
-        elif donation_type == 'custom':
-            custom_amount = request.form.get('custom_amount', 0.0, type=float)
-            code.donation_amount = custom_amount
-            
+    def cliente_ver_codigo(codigo_id):
+        codigo = CodigoDescuento.query.get_or_404(codigo_id)
+        if codigo.usuario_id != current_user.id:
+            return redirect(url_for('cliente_inicio'))
+
+        return render_template('codigo_descuento.html', codigo=codigo)
+
+    @aplicacion.route('/cliente/donar/<int:codigo_id>', methods=['POST'])
+    @login_required
+    def cliente_donar(codigo_id):
+        codigo = CodigoDescuento.query.get_or_404(codigo_id)
+        if codigo.usuario_id != current_user.id:
+            return redirect(url_for('cliente_inicio'))
+
+        tipo_donacion = request.form.get('tipo_donacion')
+        if tipo_donacion == 'ahorro':
+            codigo.monto_donacion = codigo.monto_ahorro
+        elif tipo_donacion == 'personalizado':
+            monto_personalizado = request.form.get('monto_personalizado', 0.0, type=float)
+            codigo.monto_donacion = monto_personalizado
+
         db.session.commit()
-        flash(f'¡Gracias por tu donación de ${code.donation_amount:.2f}!', 'success')
-        return redirect(url_for('client_home'))
+        flash(f'¡Gracias por tu donación de ${codigo.monto_donacion:.2f}!', 'success')
+        return redirect(url_for('cliente_inicio'))
 
-    with app.app_context():
-        from models import User, Market, Product, MarketPrice, ShoppingList, ShoppingListItem, DiscountCode
+    with aplicacion.app_context():
         db.create_all()
 
-    from firebase_sync import init_firebase_sync, pull_from_firebase, push_to_firebase
-    init_firebase_sync(app)
+    from firebase_sync import inicializar_sincronizacion_firebase, traer_de_firebase, enviar_a_firebase
+    inicializar_sincronizacion_firebase(aplicacion)
 
-    @app.route('/api/sync', methods=['POST'])
-    def manual_cloud_sync():
-        from flask import jsonify
-        pulled = pull_from_firebase()
-        pushed = push_to_firebase()
-        return jsonify({'status': 'ok', 'pulled': pulled, 'pushed': pushed})
+    @aplicacion.route('/api/sincronizar', methods=['POST'])
+    def sincronizacion_nube_manual():
+        descargado = traer_de_firebase()
+        subido = enviar_a_firebase()
+        return jsonify({'estado': 'ok', 'descargado': descargado, 'subido': subido})
 
-    return app
+    return aplicacion
 
-app = create_app()
+
+aplicacion = crear_aplicacion()
 
 if __name__ == '__main__':
-    app.run(debug=True)
+    aplicacion.run(debug=True)

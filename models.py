@@ -1,96 +1,115 @@
 from flask_sqlalchemy import SQLAlchemy
 from flask_login import UserMixin
 from datetime import datetime
-import string
-import random
 
 db = SQLAlchemy()
 
-class User(UserMixin, db.Model):
+
+class Usuario(UserMixin, db.Model):
     """
     Maneja tanto Clientes como Dueños de Mercado.
-    role puede ser 'client' o 'market'
+    rol puede ser 'cliente' o 'mercado'.
     """
-    id = db.Column(db.Integer, primary_key=True)
-    username = db.Column(db.String(80), unique=True, nullable=False)
-    email = db.Column(db.String(120), unique=True, nullable=False)
-    password = db.Column(db.String(120), nullable=False)
-    role = db.Column(db.String(20), nullable=False, default='client')
-    is_verified = db.Column(db.Boolean, default=False)
-    
-    # Relaciones
-    markets = db.relationship('Market', backref='owner', lazy=True)
-    shopping_lists = db.relationship('ShoppingList', backref='user', lazy=True)
+    __tablename__ = 'usuario'
 
-class Market(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    nombre_usuario = db.Column(db.String(80), unique=True, nullable=False)
+    correo = db.Column(db.String(120), unique=True, nullable=False)
+    contrasena = db.Column(db.String(120), nullable=False)
+    rol = db.Column(db.String(20), nullable=False, default='cliente')
+    esta_verificado = db.Column(db.Boolean, default=False)
+
+    # Relaciones
+    mercados = db.relationship('Mercado', backref='dueno', lazy=True)
+    listas_compras = db.relationship('ListaCompras', backref='usuario', lazy=True)
+
+
+class Mercado(db.Model):
     """
     Detalles del mercado vinculados a un Usuario dueño.
     """
-    id = db.Column(db.Integer, primary_key=True)
-    name = db.Column(db.String(100), nullable=False)
-    address = db.Column(db.String(200), nullable=False)
-    user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
-    
-    prices = db.relationship('MarketPrice', backref='market', lazy=True)
-    discount_codes = db.relationship('DiscountCode', backref='market', lazy=True)
+    __tablename__ = 'mercado'
 
-class Product(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    nombre = db.Column(db.String(100), nullable=False)
+    direccion = db.Column(db.String(200), nullable=False)
+    usuario_id = db.Column(db.Integer, db.ForeignKey('usuario.id'), nullable=False)
+
+    precios = db.relationship('PrecioMercado', backref='mercado', lazy=True)
+    codigos_descuento = db.relationship('CodigoDescuento', backref='mercado', lazy=True)
+
+
+class Producto(db.Model):
     """
     Catálogo global de artículos.
     """
-    id = db.Column(db.Integer, primary_key=True)
-    name = db.Column(db.String(150), nullable=False)
-    category = db.Column(db.String(50), nullable=False)
-    image_url = db.Column(db.String(300), nullable=True)
-    
-    prices = db.relationship('MarketPrice', backref='product', lazy=True)
+    __tablename__ = 'producto'
 
-class MarketPrice(db.Model):
-    """
-    Tabla de asociación que mapea mercados con productos y precios específicos.
-    """
     id = db.Column(db.Integer, primary_key=True)
-    market_id = db.Column(db.Integer, db.ForeignKey('market.id'), nullable=False)
-    product_id = db.Column(db.Integer, db.ForeignKey('product.id'), nullable=False)
-    price = db.Column(db.Float, nullable=False)
+    nombre = db.Column(db.String(150), nullable=False)
+    categoria = db.Column(db.String(50), nullable=False)
+    url_imagen = db.Column(db.String(300), nullable=True)
+
+    precios = db.relationship('PrecioMercado', backref='producto', lazy=True)
+
+
+class PrecioMercado(db.Model):
+    """
+    Tabla de asociación que mapea mercados con productos, precios y stock específicos.
+    """
+    __tablename__ = 'precio_mercado'
+
+    id = db.Column(db.Integer, primary_key=True)
+    mercado_id = db.Column(db.Integer, db.ForeignKey('mercado.id'), nullable=False)
+    producto_id = db.Column(db.Integer, db.ForeignKey('producto.id'), nullable=False)
+    precio = db.Column(db.Float, nullable=False)
     stock = db.Column(db.Integer, default=100, nullable=False)
-    last_updated = db.Column(db.DateTime, default=datetime.utcnow)
+    ultima_actualizacion = db.Column(db.DateTime, default=datetime.utcnow)
 
-class ShoppingList(db.Model):
+
+class ListaCompras(db.Model):
     """
     Lista de productos guardada por el cliente.
     """
-    id = db.Column(db.Integer, primary_key=True)
-    user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
-    name = db.Column(db.String(100), nullable=False)
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
-    
-    items = db.relationship('ShoppingListItem', backref='shopping_list', lazy=True, cascade="all, delete-orphan")
-    discount_codes = db.relationship('DiscountCode', backref='shopping_list', lazy=True)
+    __tablename__ = 'lista_compras'
 
-class ShoppingListItem(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    usuario_id = db.Column(db.Integer, db.ForeignKey('usuario.id'), nullable=False)
+    nombre = db.Column(db.String(100), nullable=False)
+    fecha_creacion = db.Column(db.DateTime, default=datetime.utcnow)
+
+    items = db.relationship('ItemListaCompras', backref='lista_compras', lazy=True, cascade="all, delete-orphan")
+    codigos_descuento = db.relationship('CodigoDescuento', backref='lista_compras', lazy=True)
+
+
+class ItemListaCompras(db.Model):
     """
     Artículos dentro de una lista de compras.
     """
-    id = db.Column(db.Integer, primary_key=True)
-    list_id = db.Column(db.Integer, db.ForeignKey('shopping_list.id'), nullable=False)
-    product_id = db.Column(db.Integer, db.ForeignKey('product.id'), nullable=False)
-    quantity = db.Column(db.Integer, default=1)
-    
-    product = db.relationship('Product')
+    __tablename__ = 'item_lista_compras'
 
-class DiscountCode(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    lista_id = db.Column(db.Integer, db.ForeignKey('lista_compras.id'), nullable=False)
+    producto_id = db.Column(db.Integer, db.ForeignKey('producto.id'), nullable=False)
+    cantidad = db.Column(db.Integer, default=1)
+
+    producto = db.relationship('Producto')
+
+
+class CodigoDescuento(db.Model):
     """
     Código único generado cuando se confirma una lista.
     """
+    __tablename__ = 'codigo_descuento'
+
     id = db.Column(db.Integer, primary_key=True)
-    code = db.Column(db.String(20), unique=True, nullable=False)
-    user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
-    list_id = db.Column(db.Integer, db.ForeignKey('shopping_list.id'), nullable=False)
-    market_id = db.Column(db.Integer, db.ForeignKey('market.id'), nullable=True)
-    discount_percentage = db.Column(db.Float, default=5.0)
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
-    used = db.Column(db.Boolean, default=False)
-    savings_amount = db.Column(db.Float, default=0.0)
-    donation_amount = db.Column(db.Float, default=0.0)
-    total_amount = db.Column(db.Float, default=0.0)
+    codigo = db.Column(db.String(20), unique=True, nullable=False)
+    usuario_id = db.Column(db.Integer, db.ForeignKey('usuario.id'), nullable=False)
+    lista_id = db.Column(db.Integer, db.ForeignKey('lista_compras.id'), nullable=False)
+    mercado_id = db.Column(db.Integer, db.ForeignKey('mercado.id'), nullable=True)
+    porcentaje_descuento = db.Column(db.Float, default=5.0)
+    fecha_creacion = db.Column(db.DateTime, default=datetime.utcnow)
+    utilizado = db.Column(db.Boolean, default=False)
+    monto_ahorro = db.Column(db.Float, default=0.0)
+    monto_donacion = db.Column(db.Float, default=0.0)
+    monto_total = db.Column(db.Float, default=0.0)

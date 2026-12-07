@@ -1,84 +1,84 @@
 {% extends "base.html" %}
-{% block title %}Panel de Mercado - Market Compare{% endblock %}
+{% block title %}Panel de Mercado - Maipú Ahorra{% endblock %}
 
 {% block content %}
 <div class="card fade-in" style="margin-top: 2rem;">
     <div
-        style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--neon-blue-dark); padding-bottom: 1rem; margin-bottom: 2rem; flex-wrap: wrap; gap: 1rem;">
-        <h2 class="neon-text" style="margin: 0;">Panel del Mercado: {{ current_user.markets[0].name }}</h2>
-        <a href="{{ url_for('market_scan') }}" class="btn-primary" style="display: inline-block;">📷 Escanear Código de Comprador</a>
+        style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--azul-neon-oscuro); padding-bottom: 1rem; margin-bottom: 2rem; flex-wrap: wrap; gap: 1rem;">
+        <h2 class="neon-text" style="margin: 0;">Panel del Mercado: {{ usuario_actual.mercados[0].nombre }}</h2>
+        <a href="{{ url_for('mercado_escanear') }}" class="btn-primary" style="display: inline-block;">📷 Escanear Código de Comprador</a>
     </div>
 
-    <!-- BI Dashboard Section -->
+    <!-- Sección de Estadísticas BI -->
     <h3 class="neon-text" style="margin-bottom: 1rem;">Estadísticas</h3>
     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1.5rem; margin-bottom: 2rem;">
-        <div class="card" style="text-align: center; border: 1px solid var(--neon-blue); box-shadow: 0 0 15px rgba(0, 243, 255, 0.1);">
-            <h4 style="color: var(--text-primary); margin-bottom: 0.5rem;">Listas de Compras (Mes)</h4>
-            <div class="neon-text" style="font-size: 2.5rem; font-weight: bold;">{{ bi_stats.monthly_won_lists }}</div>
-            <p style="font-size: 0.8rem; color: #888;">Histórico global: {{ bi_stats.total_won_lists }}</p>
+        <div class="card" style="text-align: center; border: 1px solid var(--azul-neon); box-shadow: 0 0 15px rgba(0, 243, 255, 0.1);">
+            <h4 style="color: var(--texto-principal); margin-bottom: 0.5rem;">Listas de Compras (Mes)</h4>
+            <div class="neon-text" style="font-size: 2.5rem; font-weight: bold;">{{ estadisticas_bi.listas_ganadas_mes }}</div>
+            <p style="font-size: 0.8rem; color: #888;">Histórico global: {{ estadisticas_bi.total_listas_ganadas }}</p>
         </div>
         
-        <div class="card" style="text-align: center; border: 1px solid var(--neon-pink); box-shadow: 0 0 15px rgba(255, 42, 75, 0.1);">
-            <h4 style="color: var(--text-primary); margin-bottom: 0.5rem;">Clientes Nuevos (Mes)</h4>
-            <div class="neon-text-alt" style="font-size: 2.5rem; font-weight: bold;">{{ bi_stats.monthly_unique_clients }}</div>
-            <p style="font-size: 0.8rem; color: #888;">Histórico global: {{ bi_stats.unique_clients }}</p>
+        <div class="card" style="text-align: center; border: 1px solid var(--rosa-neon); box-shadow: 0 0 15px rgba(255, 42, 75, 0.1);">
+            <h4 style="color: var(--texto-principal); margin-bottom: 0.5rem;">Clientes Nuevos (Mes)</h4>
+            <div class="neon-text-alt" style="font-size: 2.5rem; font-weight: bold;">{{ estadisticas_bi.clientes_unicos_mes }}</div>
+            <p style="font-size: 0.8rem; color: #888;">Histórico global: {{ estadisticas_bi.clientes_unicos }}</p>
         </div>
 
-        <div class="card" style="text-align: center; border: 1px solid var(--neon-blue-dark);">
-            <h4 style="color: var(--text-primary); margin-bottom: 0.5rem;">Ingresos Potenciales (Mes)</h4>
-            <div class="text-light" style="font-size: 2.5rem; font-weight: bold; color: #4CAF50;">${{ "%.2f"|format(bi_stats.monthly_revenue) }}</div>
-            <p style="font-size: 0.8rem; color: #888;">Histórico global: ${{ "%.2f"|format(bi_stats.total_revenue) }}</p>
+        <div class="card" style="text-align: center; border: 1px solid var(--azul-neon-oscuro);">
+            <h4 style="color: var(--texto-principal); margin-bottom: 0.5rem;">Ingresos Potenciales (Mes)</h4>
+            <div class="text-light" style="font-size: 2.5rem; font-weight: bold; color: #4CAF50;">${{ "%.2f"|format(estadisticas_bi.ingresos_mes) }}</div>
+            <p style="font-size: 0.8rem; color: #888;">Histórico global: ${{ "%.2f"|format(estadisticas_bi.total_ingresos) }}</p>
         </div>
     </div>
 
     <div style="margin-bottom: 3rem; text-align: center;">
-        <button class="btn-primary" onclick="toggleAddProduct()" style="font-size: 1.1rem; padding: 0.8rem 2rem;">+ Nuevo Producto</button>
+        <button class="btn-primary" onclick="alternarAgregarProducto()" style="font-size: 1.1rem; padding: 0.8rem 2rem;">+ Nuevo Producto</button>
     </div>
 
-    <!-- Form for adding a product price (hidden by default) -->
-    <div id="addProductForm" class="card"
-        style="display: none; background-color: rgba(31, 40, 51, 0.5); margin-bottom: 2rem; border-color: var(--neon-blue);">
+    <!-- Formulario para agregar o actualizar precio de producto (oculto por defecto) -->
+    <div id="formularioAgregarProducto" class="card"
+        style="display: none; background-color: rgba(31, 40, 51, 0.5); margin-bottom: 2rem; border-color: var(--azul-neon);">
         <h3 class="neon-text">Actualizar Precio de Producto</h3>
-        <form method="POST" action="{{ url_for('market_update_price') }}" enctype="multipart/form-data">
+        <form method="POST" action="{{ url_for('mercado_actualizar_precio') }}" enctype="multipart/form-data">
             
             <div style="margin-bottom: 1.5rem;">
                 <label style="margin-right: 1rem; cursor: pointer;">
-                    <input type="radio" name="product_mode" value="existing" checked onchange="toggleProductMode()"> Seleccionar Existente
+                    <input type="radio" name="modo_producto" value="existente" checked onchange="alternarModoProducto()"> Seleccionar Existente
                 </label>
                 <label style="cursor: pointer;">
-                    <input type="radio" name="product_mode" value="new" onchange="toggleProductMode()"> Crear Nuevo Producto
+                    <input type="radio" name="modo_producto" value="nuevo" onchange="alternarModoProducto()"> Crear Nuevo Producto
                 </label>
             </div>
 
             <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
                 
-                <!-- Existente -->
-                <div class="form-group" id="existing_product_div" style="flex: 1; min-width: 200px;">
+                <!-- Producto Existente -->
+                <div class="form-group" id="div_producto_existente" style="flex: 1; min-width: 200px;">
                     <label>Producto Existente (Catálogo):</label>
-                    <select name="product_id" id="product_id" class="form-control" required>
+                    <select name="producto_id" id="producto_id" class="form-control" required>
                         <option value="">-- Seleccionar --</option>
-                        {% for prod in all_products %}
-                        <option value="{{ prod.id }}">{{ prod.name }} ({{ prod.category }})</option>
+                        {% for producto in todos_productos %}
+                        <option value="{{ producto.id }}">{{ producto.nombre }} ({{ producto.categoria }})</option>
                         {% endfor %}
                     </select>
                 </div>
 
                 <!-- Nuevo Producto -->
-                <div class="form-group" id="new_product_div" style="display: none; flex: 2; min-width: 300px; border-left: 2px solid var(--neon-blue); padding-left: 1rem;">
+                <div class="form-group" id="div_nuevo_producto" style="display: none; flex: 2; min-width: 300px; border-left: 2px solid var(--azul-neon); padding-left: 1rem;">
                     <label>Nombre del Producto:</label>
-                    <input type="text" name="new_product_name" id="new_product_name" class="form-control" style="margin-bottom: 1rem;" placeholder="Ej: Galletas dulces">
+                    <input type="text" name="nuevo_nombre_producto" id="nuevo_nombre_producto" class="form-control" style="margin-bottom: 1rem;" placeholder="Ej: Galletas dulces">
                     
                     <label>Categoría:</label>
-                    <input type="text" name="new_product_category" id="new_product_category" class="form-control" style="margin-bottom: 1rem;" placeholder="Ej: Despensa">
+                    <input type="text" name="nueva_categoria_producto" id="nueva_categoria_producto" class="form-control" style="margin-bottom: 1rem;" placeholder="Ej: Despensa">
                     
                     <label>Imagen del Producto:</label>
-                    <input type="file" name="new_product_image" id="new_product_image" class="form-control" accept="image/*">
+                    <input type="file" name="nueva_imagen_producto" id="nueva_imagen_producto" class="form-control" accept="image/*">
                 </div>
 
                 <!-- Precio (Siempre visible) -->
                 <div class="form-group" style="flex: 1; min-width: 150px;">
                     <label>Precio ($):</label>
-                    <input type="number" step="0.01" name="price" class="form-control" required
+                    <input type="number" step="0.01" name="precio" class="form-control" required
                         placeholder="Ej: 150.50">
                 </div>
 
@@ -97,51 +97,51 @@
     </div>
 
     <!-- Modal / Formulario para Editar Producto -->
-    <div id="editProductModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.75); z-index: 1000; align-items: center; justify-content: center; padding: 1rem; box-sizing: border-box;">
-        <div class="card fade-in" style="width: 100%; max-width: 500px; border: 2px solid var(--neon-blue); background-color: #12171f; box-shadow: 0 0 30px rgba(0, 243, 255, 0.25);">
-            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--neon-blue-dark); padding-bottom: 0.8rem; margin-bottom: 1.2rem;">
+    <div id="modalEditarProducto" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.75); z-index: 1000; align-items: center; justify-content: center; padding: 1rem; box-sizing: border-box;">
+        <div class="card fade-in" style="width: 100%; max-width: 500px; border: 2px solid var(--azul-neon); background-color: #12171f; box-shadow: 0 0 30px rgba(0, 243, 255, 0.25);">
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--azul-neon-oscuro); padding-bottom: 0.8rem; margin-bottom: 1.2rem;">
                 <h3 class="neon-text" style="margin: 0;">Editar Producto</h3>
-                <button type="button" onclick="closeEditModal()" style="background: none; border: none; color: #aaa; font-size: 1.5rem; cursor: pointer;">&times;</button>
+                <button type="button" onclick="cerrarModalEdicion()" style="background: none; border: none; color: #aaa; font-size: 1.5rem; cursor: pointer;">&times;</button>
             </div>
             
-            <form id="editProductForm" method="POST" action="">
+            <form id="formularioEditarProducto" method="POST" action="">
                 <div class="form-group" style="margin-bottom: 1rem;">
                     <label>ID del Producto:</label>
-                    <input type="number" name="product_id" id="edit_product_id" class="form-control" min="1" required>
+                    <input type="number" name="producto_id" id="editar_producto_id" class="form-control" min="1" required>
                 </div>
 
                 <div class="form-group" style="margin-bottom: 1rem;">
                     <label>Nombre del Producto:</label>
-                    <input type="text" name="product_name" id="edit_product_name" class="form-control" required>
+                    <input type="text" name="nombre_producto" id="editar_nombre_producto" class="form-control" required>
                 </div>
 
                 <div style="display: flex; gap: 1rem; margin-bottom: 1.5rem;">
                     <div class="form-group" style="flex: 1;">
                         <label>Precio ($):</label>
-                        <input type="number" step="0.01" min="0" name="price" id="edit_price" class="form-control" required>
+                        <input type="number" step="0.01" min="0" name="precio" id="editar_precio" class="form-control" required>
                     </div>
 
                     <div class="form-group" style="flex: 1;">
                         <label>Stock (Unidades):</label>
-                        <input type="number" step="1" min="0" name="stock" id="edit_stock" class="form-control" required>
+                        <input type="number" step="1" min="0" name="stock" id="editar_stock" class="form-control" required>
                     </div>
                 </div>
 
                 <div style="display: flex; gap: 1rem; justify-content: flex-end;">
-                    <button type="button" class="btn-outline" onclick="closeEditModal()">Cancelar</button>
+                    <button type="button" class="btn-outline" onclick="cerrarModalEdicion()">Cancelar</button>
                     <button type="submit" class="btn-primary">Guardar Cambios</button>
                 </div>
             </form>
         </div>
     </div>
 
-    <!-- Table of current prices -->
+    <!-- Tabla de precios actuales -->
     <h3 style="margin-bottom: 1rem;">Mis Precios Publicados</h3>
-    {% if market_prices %}
+    {% if precios_mercado %}
     <div style="overflow-x: auto;">
         <table style="width: 100%; border-collapse: collapse; text-align: left;">
             <thead>
-                <tr style="border-bottom: 1px solid var(--neon-blue-dark); color: var(--neon-blue);">
+                <tr style="border-bottom: 1px solid var(--azul-neon-oscuro); color: var(--azul-neon);">
                     <th style="padding: 1rem;">ID</th>
                     <th style="padding: 1rem;">Producto</th>
                     <th style="padding: 1rem;">Categoría</th>
@@ -152,26 +152,26 @@
                 </tr>
             </thead>
             <tbody>
-                {% for mp in market_prices %}
+                {% for precio_mercado in precios_mercado %}
                 <tr style="border-bottom: 1px solid rgba(102, 252, 241, 0.2);">
-                    <td style="padding: 1rem; color: #aaa;">#{{ mp.product.id }}</td>
-                    <td style="padding: 1rem; font-weight: 500;">{{ mp.product.name }}</td>
-                    <td style="padding: 1rem;">{{ mp.product.category }}</td>
-                    <td style="padding: 1rem;" class="neon-text">${{ "%.2f"|format(mp.price) }}</td>
+                    <td style="padding: 1rem; color: #aaa;">#{{ precio_mercado.producto.id }}</td>
+                    <td style="padding: 1rem; font-weight: 500;">{{ precio_mercado.producto.nombre }}</td>
+                    <td style="padding: 1rem;">{{ precio_mercado.producto.categoria }}</td>
+                    <td style="padding: 1rem;" class="neon-text">${{ "%.2f"|format(precio_mercado.precio) }}</td>
                     <td style="padding: 1rem;">
-                        <span style="padding: 0.2rem 0.6rem; border-radius: 4px; background: {% if mp.stock > 0 %}rgba(0, 243, 255, 0.12){% else %}rgba(255, 42, 75, 0.2){% endif %}; color: {% if mp.stock > 0 %}var(--neon-blue){% else %}var(--neon-pink){% endif %}; font-weight: bold;">
-                            {{ mp.stock }} u.
+                        <span style="padding: 0.2rem 0.6rem; border-radius: 4px; background: {% if precio_mercado.stock > 0 %}rgba(0, 243, 255, 0.12){% else %}rgba(255, 42, 75, 0.2){% endif %}; color: {% if precio_mercado.stock > 0 %}var(--azul-neon){% else %}var(--rosa-neon){% endif %}; font-weight: bold;">
+                            {{ precio_mercado.stock }} u.
                         </span>
                     </td>
-                    <td style="padding: 1rem;">{{ mp.last_updated.strftime('%Y-%m-%d %H:%M') }}</td>
+                    <td style="padding: 1rem;">{{ precio_mercado.ultima_actualizacion.strftime('%Y-%m-%d %H:%M') }}</td>
                     <td style="padding: 1rem;">
                         <button type="button" class="btn-outline" style="padding: 0.3rem 0.8rem; font-size: 0.8rem; cursor: pointer;"
-                                data-mp-id="{{ mp.id }}"
-                                data-prod-id="{{ mp.product.id }}"
-                                data-prod-name="{{ mp.product.name }}"
-                                data-price="{{ '%.2f'|format(mp.price) }}"
-                                data-stock="{{ mp.stock }}"
-                                onclick="openEditModal(this)">
+                                data-pm-id="{{ precio_mercado.id }}"
+                                data-prod-id="{{ precio_mercado.producto.id }}"
+                                data-prod-nombre="{{ precio_mercado.producto.nombre }}"
+                                data-precio="{{ '%.2f'|format(precio_mercado.precio) }}"
+                                data-stock="{{ precio_mercado.stock }}"
+                                onclick="abrirModalEdicion(this)">
                             Editar
                         </button>
                     </td>
@@ -181,73 +181,73 @@
         </table>
     </div>
     {% else %}
-    <p style="color: var(--text-primary); text-align: center; margin: 2rem 0;">No tienes precios actualizados. ¡Agrega
+    <p style="color: var(--texto-principal); text-align: center; margin: 2rem 0;">No tienes precios actualizados. ¡Agrega
         uno para empezar!</p>
     {% endif %}
 </div>
 
 <script>
-    function toggleAddProduct() {
-        const form = document.getElementById('addProductForm');
-        if (form.style.display === 'none') {
-            form.style.display = 'block';
-            form.classList.add('fade-in');
+    function alternarAgregarProducto() {
+        const formulario = document.getElementById('formularioAgregarProducto');
+        if (formulario.style.display === 'none') {
+            formulario.style.display = 'block';
+            formulario.classList.add('fade-in');
         } else {
-            form.style.display = 'none';
+            formulario.style.display = 'none';
         }
     }
     
-    function toggleProductMode() {
-        const mode = document.querySelector('input[name="product_mode"]:checked').value;
-        const existingDiv = document.getElementById('existing_product_div');
-        const newDiv = document.getElementById('new_product_div');
-        const productIdSelect = document.getElementById('product_id');
-        const newNameInput = document.getElementById('new_product_name');
-        const newCatInput = document.getElementById('new_product_category');
+    function alternarModoProducto() {
+        const modo = document.querySelector('input[name="modo_producto"]:checked').value;
+        const divExistente = document.getElementById('div_producto_existente');
+        const divNuevo = document.getElementById('div_nuevo_producto');
+        const selectProductoId = document.getElementById('producto_id');
+        const entradaNuevoNombre = document.getElementById('nuevo_nombre_producto');
+        const entradaNuevaCategoria = document.getElementById('nueva_categoria_producto');
         
-        if (mode === 'existing') {
-            existingDiv.style.display = 'block';
-            newDiv.style.display = 'none';
-            productIdSelect.required = true;
-            newNameInput.required = false;
-            newCatInput.required = false;
+        if (modo === 'existente') {
+            divExistente.style.display = 'block';
+            divNuevo.style.display = 'none';
+            selectProductoId.required = true;
+            entradaNuevoNombre.required = false;
+            entradaNuevaCategoria.required = false;
         } else {
-            existingDiv.style.display = 'none';
-            newDiv.style.display = 'block';
-            productIdSelect.required = false;
-            newNameInput.required = true;
-            newCatInput.required = true;
+            divExistente.style.display = 'none';
+            divNuevo.style.display = 'block';
+            selectProductoId.required = false;
+            entradaNuevoNombre.required = true;
+            entradaNuevaCategoria.required = true;
         }
     }
 
-    function openEditModal(btn) {
-        const mpId = btn.getAttribute('data-mp-id');
-        const prodId = btn.getAttribute('data-prod-id');
-        const prodName = btn.getAttribute('data-prod-name');
-        const price = btn.getAttribute('data-price');
-        const stock = btn.getAttribute('data-stock');
+    function abrirModalEdicion(boton) {
+        const pmId = boton.getAttribute('data-pm-id');
+        const prodId = boton.getAttribute('data-prod-id');
+        const prodNombre = boton.getAttribute('data-prod-nombre');
+        const precio = boton.getAttribute('data-precio');
+        const stock = boton.getAttribute('data-stock');
 
-        const form = document.getElementById('editProductForm');
-        form.action = "/market/edit_product/" + mpId;
+        const formulario = document.getElementById('formularioEditarProducto');
+        formulario.action = "/mercado/editar_producto/" + pmId;
 
-        document.getElementById('edit_product_id').value = prodId;
-        document.getElementById('edit_product_name').value = prodName;
-        document.getElementById('edit_price').value = price;
-        document.getElementById('edit_stock').value = stock;
+        document.getElementById('editar_producto_id').value = prodId;
+        document.getElementById('editar_nombre_producto').value = prodNombre;
+        document.getElementById('editar_precio').value = precio;
+        document.getElementById('editar_stock').value = stock;
 
-        const modal = document.getElementById('editProductModal');
+        const modal = document.getElementById('modalEditarProducto');
         modal.style.display = 'flex';
     }
 
-    function closeEditModal() {
-        const modal = document.getElementById('editProductModal');
+    function cerrarModalEdicion() {
+        const modal = document.getElementById('modalEditarProducto');
         modal.style.display = 'none';
     }
 
-    window.addEventListener('click', function(event) {
-        const modal = document.getElementById('editProductModal');
-        if (event.target === modal) {
-            closeEditModal();
+    window.addEventListener('click', function(evento) {
+        const modal = document.getElementById('modalEditarProducto');
+        if (evento.target === modal) {
+            cerrarModalEdicion();
         }
     });
 </script>

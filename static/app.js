@@ -1,18 +1,18 @@
 document.addEventListener('DOMContentLoaded', () => {
-    // Add simple entry animations
-    const elements = document.querySelectorAll('.card, .btn-primary');
-    elements.forEach((el, index) => {
-        el.style.opacity = '0';
-        el.style.animation = `fadeIn 0.5s ease-out forwards ${index * 0.1}s`;
+    // Agregar animaciones simples de entrada
+    const elementos = document.querySelectorAll('.card, .btn-primary');
+    elementos.forEach((elemento, indice) => {
+        elemento.style.opacity = '0';
+        elemento.style.animation = `desvanecerEntrada 0.5s ease-out forwards ${indice * 0.1}s`;
     });
 
-    // Auto-hide flash messages after 5 seconds
-    const flashMessages = document.querySelectorAll('.alert');
-    flashMessages.forEach(msg => {
+    // Ocultar automáticamente los mensajes flash después de 5 segundos
+    const mensajesAlerta = document.querySelectorAll('.alert');
+    mensajesAlerta.forEach(mensaje => {
         setTimeout(() => {
-            msg.style.transition = 'opacity 0.5s ease';
-            msg.style.opacity = '0';
-            setTimeout(() => msg.remove(), 500);
+            mensaje.style.transition = 'opacity 0.5s ease';
+            mensaje.style.opacity = '0';
+            setTimeout(() => mensaje.remove(), 500);
         }, 5000);
     });
 });

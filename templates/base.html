@@ -4,44 +4,44 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}Market Compare{% endblock %}</title>
+    <title>{% block title %}Maipú Ahorra{% endblock %}</title>
     <link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='imagenes/favicon.ico') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
-    <!-- Google Fonts for modern look -->
+    <!-- Google Fonts para tipografía moderna -->
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
 </head>
 
 <body>
     <nav class="navbar">
         <div class="logo">
-            <a href="{{ url_for('index') }}">
+            <a href="{{ url_for('inicio') }}">
                 Maipú<span class="neon-text">Ahorra</span>
             </a>
         </div>
         <div class="nav-links">
-            {% if current_user.is_authenticated %}
-            {% if current_user.role == 'market' %}
-            <a href="{{ url_for('market_dashboard') }}">Panel Mercado</a>
+            {% if usuario_actual.is_authenticated %}
+            {% if usuario_actual.rol == 'mercado' %}
+            <a href="{{ url_for('panel_mercado') }}">Panel Mercado</a>
             {% else %}
-            <a href="{{ url_for('client_home') }}">Mi Panel</a>
+            <a href="{{ url_for('cliente_inicio') }}">Mi Panel</a>
             {% endif %}
-            <a href="{{ url_for('auth.profile') }}">Mi Perfil</a>
-            <a href="{{ url_for('auth.logout') }}" class="btn-outline">Salir</a>
+            <a href="{{ url_for('autenticacion.perfil') }}">Mi Perfil</a>
+            <a href="{{ url_for('autenticacion.cerrar_sesion') }}" class="btn-outline">Salir</a>
             {% else %}
-            <a href="{{ url_for('auth.login') }}" class="btn-outline">Ingresar</a>
-            <a href="{{ url_for('auth.register') }}" class="btn-primary">Registrarse</a>
+            <a href="{{ url_for('autenticacion.iniciar_sesion') }}" class="btn-outline">Ingresar</a>
+            <a href="{{ url_for('autenticacion.registro') }}" class="btn-primary">Registrarse</a>
             {% endif %}
         </div>
     </nav>
 
     <main class="container">
-        <!-- Flash messages -->
+        <!-- Mensajes flash -->
         <div class="flash-messages">
-            {% with messages = get_flashed_messages(with_categories=true) %}
-            {% if messages %}
-            {% for category, message in messages %}
-            <div class="alert alert-{{ category }}">
-                {{ message|safe }}
+            {% with mensajes = get_flashed_messages(with_categories=true) %}
+            {% if mensajes %}
+            {% for categoria, mensaje in mensajes %}
+            <div class="alert alert-{{ categoria }}">
+                {{ mensaje|safe }}
             </div>
             {% endfor %}
             {% endif %}

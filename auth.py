@@ -1,176 +1,195 @@
-from flask import Blueprint, render_template, redirect, url_for, flash, request
+from flask import Blueprint, render_template, redirect, url_for, flash, request, current_app
 from flask_login import login_user, logout_user, login_required, current_user
 from werkzeug.security import generate_password_hash, check_password_hash
-from models import db, User, Market
+from models import db, Usuario, Mercado
 
-auth_bp = Blueprint('auth', __name__)
+autenticacion_bp = Blueprint('autenticacion', __name__)
 
-@auth_bp.route('/login', methods=['GET', 'POST'])
-def login():
+
+@autenticacion_bp.route('/iniciar_sesion', methods=['GET', 'POST'])
+def iniciar_sesion():
     if current_user.is_authenticated:
-        return redirect(url_for('index'))
-        
+        return redirect(url_for('inicio'))
+
     if request.method == 'POST':
-        email = request.form.get('email')
-        password = request.form.get('password')
-        
-        user = User.query.filter_by(email=email).first()
-        
-        if user and check_password_hash(user.password, password):
-            if not user.is_verified:
+        correo = request.form.get('correo')
+        contrasena = request.form.get('contrasena')
+
+        usuario = Usuario.query.filter_by(correo=correo).first()
+
+        if usuario and check_password_hash(usuario.contrasena, contrasena):
+            if not usuario.esta_verificado:
                 flash('Por favor, verifica tu correo electrónico antes de iniciar sesión. (Si estás probando, busca el enlace en la consola de ejecución)', 'error')
-                return redirect(url_for('auth.login'))
-                
-            remember = True if request.form.get('remember') else False
-            login_user(user, remember=remember)
+                return redirect(url_for('autenticacion.iniciar_sesion'))
+
+            recordar = True if request.form.get('recordar') else False
+            login_user(usuario, remember=recordar)
             flash('Sesión iniciada correctamente', 'success')
-            if user.role == 'market':
-                return redirect(url_for('market_dashboard'))
-            return redirect(url_for('client_home'))
-            
-        flash('Email o contraseña incorrectos', 'error')
-        
+            if usuario.rol == 'mercado':
+                return redirect(url_for('panel_mercado'))
+            return redirect(url_for('cliente_inicio'))
+
+        flash('Correo electrónico o contraseña incorrectos', 'error')
+
     return render_template('iniciar_sesion.html')
 
-@auth_bp.route('/register', methods=['GET', 'POST'])
-def register():
+
+@autenticacion_bp.route('/registro', methods=['GET', 'POST'])
+def registro():
     if current_user.is_authenticated:
-        return redirect(url_for('index'))
-        
-    # 'type' podría ser 'market' o 'client'
-    reg_type = request.args.get('type', 'client')
-    
+        return redirect(url_for('inicio'))
+
+    # 'tipo' podría ser 'mercado' o 'cliente'
+    tipo_registro = request.args.get('tipo', 'cliente')
+
     if request.method == 'POST':
-        username = request.form.get('username')
-        email = request.form.get('email')
-        password = request.form.get('password')
-        role = request.form.get('role', 'client')
-        
-        # Comprobar si el usuario existe
-        user_exists = User.query.filter((User.email == email) | (User.username == username)).first()
-        if user_exists:
-            flash('El email o nombre de usuario ya está registrado.', 'error')
-            return redirect(url_for('auth.register', type=reg_type))
-            
-        # Crear nuevo usuario
-        hashed_password = generate_password_hash(password, method='pbkdf2:sha256')
-        new_user = User(username=username, email=email, password=hashed_password, role=role)
-        
-        db.session.add(new_user)
+        nombre_usuario = request.form.get('nombre_usuario')
+        correo = request.form.get('correo')
+        contrasena = request.form.get('contrasena')
+        rol = request.form.get('rol', 'cliente')
+
+        # Comprobar si el usuario ya existe
+        usuario_existe = Usuario.query.filter(
+            (Usuario.correo == correo) | (Usuario.nombre_usuario == nombre_usuario)
+        ).first()
+        if usuario_existe:
+            flash('El correo electrónico o nombre de usuario ya está registrado.', 'error')
+            return redirect(url_for('autenticacion.registro', tipo=tipo_registro))
+
+        # Crear nuevo usuario con contraseña encriptada
+        contrasena_hasheada = generate_password_hash(contrasena, method='pbkdf2:sha256')
+        nuevo_usuario = Usuario(
+            nombre_usuario=nombre_usuario,
+            correo=correo,
+            contrasena=contrasena_hasheada,
+            rol=rol
+        )
+
+        db.session.add(nuevo_usuario)
         db.session.commit()
-        
-        # Si es mercado, también crear el perfil del mercado
-        if role == 'market':
-            market_name = request.form.get('market_name')
-            address = request.form.get('address')
-            new_market = Market(name=market_name, address=address, owner=new_user)
-            db.session.add(new_market)
+
+        # Si es mercado, también crear el perfil del comercio
+        if rol == 'mercado':
+            nombre_mercado = request.form.get('nombre_mercado')
+            direccion = request.form.get('direccion')
+            nuevo_mercado = Mercado(nombre=nombre_mercado, direccion=direccion, dueno=nuevo_usuario)
+            db.session.add(nuevo_mercado)
             db.session.commit()
-        # Generar token de verificación
+
+        # Generar token temporal de verificación
         from itsdangerous import URLSafeTimedSerializer
         from flask_mail import Message
-        from flask import current_app
         import sys
-        
-        # Necesitamos instanciar mail localmente porque lo creamos en app.py
-        # Una forma mejor es tener mail como extensión global en models.py o un extensions.py,
-        # pero podemos hacer una importación perezosa temporal de 'mail' para enviar el mensaje.
-        
-        s = URLSafeTimedSerializer(current_app.config['SECRET_KEY'])
-        token = s.dumps(email, salt='email-confirm')
-        link = url_for('auth.verify_email', token=token, _external=True)
-        
-        # Enviar correo (O simularlo en consola debido a MAIL_SUPPRESS_SEND=True)
-        msg = Message('Verifica tu cuenta en Maipú Ahorra', sender='noreply@maipuahorra.com', recipients=[email])
-        msg.body = f'¡Hola {username}!\n\nPor favor, verifica tu cuenta haciendo clic en el siguiente enlace:\n{link}\n\nSi no creaste esta cuenta, ignora este correo.'
-        
+
+        serializador = URLSafeTimedSerializer(current_app.config['SECRET_KEY'])
+        token = serializador.dumps(correo, salt='confirmar-correo')
+        enlace = url_for('autenticacion.verificar_correo', token=token, _external=True)
+
+        # Enviar correo (o simularlo en consola si MAIL_SUPPRESS_SEND=True)
+        mensaje = Message(
+            'Verifica tu cuenta en Maipú Ahorra',
+            sender='noreply@maipuahorra.com',
+            recipients=[correo]
+        )
+        mensaje.body = (
+            f'¡Hola {nombre_usuario}!\n\n'
+            f'Por favor, verifica tu cuenta haciendo clic en el siguiente enlace:\n{enlace}\n\n'
+            f'Si no creaste esta cuenta, ignora este correo.'
+        )
+
         try:
-            # Requerimos importar app para acceder a 'mail' en este diseño monolítico simple
-            from app import mail
-            mail.send(msg)
-            # Imprimir link en consola para que el desarrollador pueda probar
-            print(f"\n[SISTEMA DE CORREO SIMULADO] Email enviado a {email}:\n{msg.body}\n", file=sys.stderr)
-        except Exception as e:
-            print(f"Error simulando envío: {e}", file=sys.stderr)
-            
+            from app import correo_instancia
+            correo_instancia.send(mensaje)
+            print(f"\n[SISTEMA DE CORREO SIMULADO] Correo enviado a {correo}:\n{mensaje.body}\n", file=sys.stderr)
+        except Exception as error:
+            print(f"Error simulando envío: {error}", file=sys.stderr)
+
         if current_app.config.get('MAIL_SUPPRESS_SEND', False):
-            flash(f'¡Registro exitoso! Enlace de verificación generado: <a href="{link}" style="color: #00f3ff; text-decoration: underline; font-weight: bold; margin-left: 0.5rem;">[Activar Cuenta Ahora]</a>', 'success')
+            flash(
+                f'¡Registro exitoso! Enlace de verificación generado: '
+                f'<a href="{enlace}" style="color: #00f3ff; text-decoration: underline; font-weight: bold; margin-left: 0.5rem;">'
+                f'[Activar Cuenta Ahora]</a>',
+                'success'
+            )
         else:
             flash('Registro exitoso. Te hemos enviado un enlace de verificación a tu correo.', 'success')
-        return redirect(url_for('auth.login'))
-        
-    return render_template('registro.html', reg_type=reg_type)
+        return redirect(url_for('autenticacion.iniciar_sesion'))
 
-@auth_bp.route('/verify/<token>')
-def verify_email(token):
+    return render_template('registro.html', tipo_registro=tipo_registro)
+
+
+@autenticacion_bp.route('/verificar/<token>')
+def verificar_correo(token):
     from itsdangerous import URLSafeTimedSerializer, SignatureExpired
-    from flask import current_app
-    
-    s = URLSafeTimedSerializer(current_app.config['SECRET_KEY'])
+
+    serializador = URLSafeTimedSerializer(current_app.config['SECRET_KEY'])
     try:
         # El token dura 1 hora (3600 segundos)
-        email = s.loads(token, salt='email-confirm', max_age=3600)
+        correo = serializador.loads(token, salt='confirmar-correo', max_age=3600)
     except SignatureExpired:
         flash('El enlace de verificación ha expirado.', 'error')
-        return redirect(url_for('auth.login'))
+        return redirect(url_for('autenticacion.iniciar_sesion'))
     except Exception:
         flash('El enlace de verificación es inválido.', 'error')
-        return redirect(url_for('auth.login'))
-        
-    user = User.query.filter_by(email=email).first()
-    if not user:
+        return redirect(url_for('autenticacion.iniciar_sesion'))
+
+    usuario = Usuario.query.filter_by(correo=correo).first()
+    if not usuario:
         flash('No se encontró el usuario asociado a este enlace.', 'error')
-        return redirect(url_for('auth.register'))
-        
-    if user.is_verified:
+        return redirect(url_for('autenticacion.registro'))
+
+    if usuario.esta_verificado:
         flash('La cuenta ya estaba verificada. Inicia sesión.', 'success')
     else:
-        user.is_verified = True
+        usuario.esta_verificado = True
         db.session.commit()
         flash('¡Cuenta verificada exitosamente! Ahora puedes iniciar sesión.', 'success')
-        
-    return redirect(url_for('auth.login'))
 
-@auth_bp.route('/logout')
+    return redirect(url_for('autenticacion.iniciar_sesion'))
+
+
+@autenticacion_bp.route('/cerrar_sesion')
 @login_required
-def logout():
+def cerrar_sesion():
     logout_user()
     flash('Sesión cerrada exitosamente.', 'success')
-    return redirect(url_for('index'))
+    return redirect(url_for('inicio'))
 
-@auth_bp.route('/profile', methods=['GET', 'POST'])
+
+@autenticacion_bp.route('/perfil', methods=['GET', 'POST'])
 @login_required
-def profile():
+def perfil():
     if request.method == 'POST':
-        username = request.form.get('username')
-        email = request.form.get('email')
-        password = request.form.get('password')
-        
-        # Verificar que el nombre de usuario o email no exista en otro usuario
-        existing_user = User.query.filter(
-            ((User.email == email) | (User.username == username)) & (User.id != current_user.id)
+        nombre_usuario = request.form.get('nombre_usuario')
+        correo = request.form.get('correo')
+        contrasena = request.form.get('contrasena')
+
+        # Verificar que el nombre de usuario o correo no exista en otro usuario
+        usuario_existente = Usuario.query.filter(
+            ((Usuario.correo == correo) | (Usuario.nombre_usuario == nombre_usuario))
+            & (Usuario.id != current_user.id)
         ).first()
-        
-        if existing_user:
-            if existing_user.email == email:
+
+        if usuario_existente:
+            if usuario_existente.correo == correo:
                 flash('Ese correo electrónico ya está en uso por otra cuenta.', 'error')
             else:
                 flash('Ese nombre de usuario ya está en uso.', 'error')
-            return redirect(url_for('auth.profile'))
-            
-        current_user.username = username
-        current_user.email = email
-        
+            return redirect(url_for('autenticacion.perfil'))
+
+        current_user.nombre_usuario = nombre_usuario
+        current_user.correo = correo
+
         # Si se completó el campo contraseña, actualizarla
-        if password and password.strip():
-            current_user.password = generate_password_hash(password, method='pbkdf2:sha256')
-            
+        if contrasena and contrasena.strip():
+            current_user.contrasena = generate_password_hash(contrasena, method='pbkdf2:sha256')
+
         db.session.commit()
         flash('Perfil actualizado con éxito.', 'success')
-        
+
         # Redirigir al panel correspondiente
-        if current_user.role == 'market':
-            return redirect(url_for('market_dashboard'))
-        return redirect(url_for('client_home'))
-        
+        if current_user.rol == 'mercado':
+            return redirect(url_for('panel_mercado'))
+        return redirect(url_for('cliente_inicio'))
+
     return render_template('perfil.html')

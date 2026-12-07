@@ -1,24 +1,24 @@
 {% extends "base.html" %}
-{% block title %}Iniciar Sesión - Market Compare{% endblock %}
+{% block title %}Iniciar Sesión - Maipú Ahorra{% endblock %}
 
 {% block content %}
 <div class="card fade-in" style="max-width: 400px; margin: 5vh auto;">
     <h2 class="neon-text" style="text-align: center; margin-bottom: 2rem;">Ingreso</h2>
 
-    <form method="POST" action="{{ url_for('auth.login') }}">
+    <form method="POST" action="{{ url_for('autenticacion.iniciar_sesion') }}">
         <div class="form-group">
-            <label for="email" style="display: block; margin-bottom: 0.5rem;">Correo Electrónico</label>
-            <input type="email" id="email" name="email" class="form-control" required placeholder="tu@email.com">
+            <label for="correo" style="display: block; margin-bottom: 0.5rem;">Correo Electrónico</label>
+            <input type="email" id="correo" name="correo" class="form-control" required placeholder="tu@correo.com">
         </div>
 
         <div class="form-group">
-            <label for="password" style="display: block; margin-bottom: 0.5rem;">Contraseña</label>
-            <input type="password" id="password" name="password" class="form-control" required placeholder="********">
+            <label for="contrasena" style="display: block; margin-bottom: 0.5rem;">Contraseña</label>
+            <input type="password" id="contrasena" name="contrasena" class="form-control" required placeholder="********">
         </div>
 
         <div class="form-group" style="display: flex; align-items: center; gap: 0.5rem; margin-top: 1rem;">
-            <input type="checkbox" id="remember" name="remember" style="width: auto;">
-            <label for="remember" style="margin: 0; font-size: 0.9rem; color: var(--text-primary);">Recordarme</label>
+            <input type="checkbox" id="recordar" name="recordar" style="width: auto;">
+            <label for="recordar" style="margin: 0; font-size: 0.9rem; color: var(--texto-principal);">Recordarme</label>
         </div>
 
         <button type="submit" class="btn-primary" style="width: 100%; margin-top: 1rem;">Iniciar Sesión</button>
@@ -26,8 +26,8 @@
 
     <p style="text-align: center; margin-top: 1.5rem; font-size: 0.9rem; line-height: 1.8;">
         ¿No tienes cuenta?<br>
-        <a href="{{ url_for('auth.register') }}">Registrarse como Comprador</a><br>
-        <a href="{{ url_for('auth.register', type='market') }}" style="color: var(--neon-pink);">Registrar un Mercado Local</a>
+        <a href="{{ url_for('autenticacion.registro') }}">Registrarse como Comprador</a><br>
+        <a href="{{ url_for('autenticacion.registro', tipo='mercado') }}" style="color: var(--rosa-neon);">Registrar un Mercado Local</a>
     </p>
 </div>
 {% endblock %}
