@@ -49,7 +49,7 @@ El prototipo incorpora múltiples capas de seguridad defensiva alineadas a las r
    - La activación de cuentas utiliza tokens firmados digitalmente (`URLSafeTimedSerializer`). Los tokens expiran automáticamente tras 3600 segundos (1 hora) y previenen firmas apócrifas o manipuladas.
 
 5. **Protección Transaccional de Cupones (Anti-Replay / Unicidad):**
-   - Cada código generado (`CodigoDescuento`) posee un identificador alfanumérico único con prefijo `NEON-`.
+   - Cada código generado (`CodigoDescuento`) posee un identificador alfanumérico único con prefijo `MaipuAhorra-`.
    - El sistema valida el estado booleano `utilizado`. Al ser canjeado en caja por el comerciante, se marca irreversiblemente como utilizado, impidiendo reutilización fraudulenta del descuento.
 
 6. **Sanitización de Archivos Multimedia (Anti-Path Traversal):**

@@ -43,12 +43,12 @@
         <div class="card" style="display: flex; flex-direction: column; justify-content: center;">
             <h3 class="neon-text" style="margin-top: 0;">Ingreso Manual</h3>
             <p style="font-size: 0.9rem; color: #bbb; margin-bottom: 1.5rem;">
-                Si el comprador te dicta el código alfanumérico (ej. <code>NEON-XXXXXX</code>), podés escribirlo directamente aquí:
+                Si el comprador te dicta el código alfanumérico (ej. <code>MaipuAhorra-XXXXXX</code>), podés escribirlo directamente aquí:
             </p>
             <form method="GET" action="{{ url_for('mercado_escanear') }}" id="formulario-escaneo" style="display: flex; flex-direction: column; gap: 1rem;">
                 <input type="text" name="codigo" id="entrada-codigo" class="form-control" 
-                       placeholder="Ej: NEON-A1B2C3" value="{{ codigo_texto }}" 
-                       style="font-size: 1.2rem; text-transform: uppercase; letter-spacing: 2px; text-align: center;" required>
+                       placeholder="Ej: MaipuAhorra-A1B2C3" value="{{ codigo_texto }}" 
+                       style="font-size: 1.2rem; letter-spacing: 2px; text-align: center;" required>
                 <button type="submit" class="btn-primary" style="padding: 0.9rem; font-size: 1.05rem;">Buscar Pedido</button>
             </form>
         </div>

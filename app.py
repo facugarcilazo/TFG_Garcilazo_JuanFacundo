@@ -214,7 +214,7 @@ def crear_aplicacion():
             return redirect(url_for('inicio'))
 
         mercado = current_user.mercados[0]
-        codigo_texto = request.args.get('codigo', '').strip().upper()
+        codigo_texto = request.args.get('codigo', '').strip()
         codigo_escaneado = None
         items_pedido = []
         subtotal = 0.0
@@ -223,7 +223,9 @@ def crear_aplicacion():
         usuario_comprador = None
 
         if codigo_texto:
-            codigo_escaneado = CodigoDescuento.query.filter_by(codigo=codigo_texto).first()
+            codigo_escaneado = CodigoDescuento.query.filter(
+                db.func.upper(CodigoDescuento.codigo) == codigo_texto.upper()
+            ).first()
             if not codigo_escaneado:
                 flash(f'No se encontró ningún pedido con el código "{codigo_texto}".', 'error')
             else:
@@ -461,7 +463,7 @@ def crear_aplicacion():
                 ahorro = max([x['total'] for x in totales]) - min([x['total'] for x in totales])
 
             # Generar código único de descuento
-            codigo_texto = 'NEON-' + ''.join(random.choices(string.ascii_uppercase + string.digits, k=6))
+            codigo_texto = 'MaipuAhorra-' + ''.join(random.choices(string.ascii_uppercase + string.digits, k=6))
             nuevo_codigo = CodigoDescuento(
                 codigo=codigo_texto,
                 usuario_id=current_user.id,

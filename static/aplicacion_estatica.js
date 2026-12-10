@@ -311,8 +311,8 @@ vistas.mercado = () => {
 vistas.escanear = (p) => {
     if (!exigirRol('mercado')) return '';
     const mercado = miMercado();
-    const texto = (p.get('codigo') || '').trim().toUpperCase();
-    const codigo = texto ? bd.codigos_descuento.find((c) => c.codigo === texto) : null;
+    const texto = (p.get('codigo') || '').trim();
+    const codigo = texto ? bd.codigos_descuento.find((c) => c.codigo.toUpperCase() === texto.toUpperCase()) : null;
     const cabecera = `<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid var(--azul-neon-oscuro);padding-bottom:1rem;margin-bottom:2rem;flex-wrap:wrap;gap:1rem;"><div><h2 class="neon-text" style="margin:0;">Escanear Código de Comprador</h2><p style="color:#aaa;margin:.3rem 0 0;">Comercio: <strong>${esc(mercado.nombre)}</strong></p></div><div style="display:flex;gap:.75rem;"><a href="#/mercado" class="btn-outline" style="padding:.5rem 1rem;font-size:.9rem;">Ir a Mi Panel</a><a href="#/" class="btn-outline" style="padding:.5rem 1rem;font-size:.9rem;">Inicio</a></div></div>`;
     if (!codigo) {
         return `<div class="fade-in" style="max-width:850px;margin:2rem auto;">${cabecera}
@@ -322,8 +322,8 @@ vistas.escanear = (p) => {
             <div id="lector-qr" style="width:100%;border-radius:8px;overflow:hidden;margin-bottom:1rem;"></div>
             <div style="display:flex;gap:.5rem;justify-content:center;flex-wrap:wrap;"><button id="iniciar-camara" class="btn-primary">Activar Cámara</button><button id="detener-camara" class="btn-outline" style="display:none;">Detener Cámara</button>
             <label class="btn-outline" style="cursor:pointer;">Escanear desde Imagen<input type="file" id="archivo-qr" accept="image/*" style="display:none;"></label></div><p id="estado-camara" style="font-size:.85rem;color:var(--azul-neon);margin-top:.8rem;"></p></div>
-        <div class="card" style="display:flex;flex-direction:column;justify-content:center;"><h3 class="neon-text">Ingreso Manual</h3><p style="font-size:.9rem;color:#bbb;margin-bottom:1.5rem;">Escribí el código alfanumérico (ej. <code>NEON-XXXXXX</code>):</p>
-            <form id="form-codigo" style="display:flex;flex-direction:column;gap:1rem;"><input type="text" name="codigo" class="form-control" placeholder="Ej: NEON-A1B2C3" style="font-size:1.2rem;text-transform:uppercase;letter-spacing:2px;text-align:center;" required><button type="submit" class="btn-primary" style="padding:.9rem;">Buscar Pedido</button></form></div></div></div>`;
+        <div class="card" style="display:flex;flex-direction:column;justify-content:center;"><h3 class="neon-text">Ingreso Manual</h3><p style="font-size:.9rem;color:#bbb;margin-bottom:1.5rem;">Escribí el código alfanumérico (ej. <code>MaipuAhorra-XXXXXX</code>):</p>
+            <form id="form-codigo" style="display:flex;flex-direction:column;gap:1rem;"><input type="text" name="codigo" class="form-control" placeholder="Ej: MaipuAhorra-A1B2C3" style="font-size:1.2rem;letter-spacing:2px;text-align:center;" required><button type="submit" class="btn-primary" style="padding:.9rem;">Buscar Pedido</button></form></div></div></div>`;
     }
     const comprador = bd.usuarios.find((u) => u.id === codigo.usuario_id);
     const objetivo = codigo.mercado_id || mercado.id;
@@ -431,7 +431,7 @@ eventos.tienda = () => {
         const ahorro = totales.length >= 2 ? totales[totales.length - 1].total - totales[0].total : 0;
         const letras = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
         const azar = crypto.getRandomValues(new Uint8Array(6));
-        const codigo = { id: nuevoId('codigos_descuento'), codigo: 'NEON-' + [...azar].map((b) => letras[b % letras.length]).join(''), usuario_id: usuarioActual.id, lista_id: lista.id, mercado_id: totales.length ? totales[0].mercado_id : null, porcentaje_descuento: 10, fecha_creacion: ahora(), utilizado: false, monto_ahorro: ahorro, monto_donacion: 0, monto_total: masBarato };
+        const codigo = { id: nuevoId('codigos_descuento'), codigo: 'MaipuAhorra-' + [...azar].map((b) => letras[b % letras.length]).join(''), usuario_id: usuarioActual.id, lista_id: lista.id, mercado_id: totales.length ? totales[0].mercado_id : null, porcentaje_descuento: 10, fecha_creacion: ahora(), utilizado: false, monto_ahorro: ahorro, monto_donacion: 0, monto_total: masBarato };
         bd.codigos_descuento.push(codigo); await guardarBd();
         aviso('¡Lista confirmada! Tu código es ' + codigo.codigo); ir('/codigo/' + codigo.id);
     };
