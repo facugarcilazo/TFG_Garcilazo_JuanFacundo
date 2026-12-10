@@ -505,7 +505,7 @@ def crear_aplicacion():
 
         db.session.commit()
         flash(f'¡Gracias por tu donación de ${codigo.monto_donacion:.2f}!', 'success')
-        return redirect(url_for('cliente_inicio'))
+        return redirect(url_for('cliente_ver_codigo', codigo_id=codigo.id))
 
     with aplicacion.app_context():
         db.create_all()

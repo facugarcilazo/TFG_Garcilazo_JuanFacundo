@@ -55,7 +55,8 @@
     </script>
     {% elif codigo.monto_donacion > 0 %}
     <div class="card" style="width: 100%; max-width: 400px; text-align: center;">
-        <h4 class="neon-text-alt" style="margin-bottom: 0;">¡Has donado ${{ "%.2f"|format(codigo.monto_donacion) }}! Gracias.</h4>
+        <h4 class="neon-text-alt" style="margin-bottom: 0.4rem;">¡Has donado ${{ "%.2f"|format(codigo.monto_donacion) }}! Gracias.</h4>
+        <p style="margin: 0; font-size: 0.9rem; color: #bbb;">Tu código QR ya incluye la donación y está listo para presentar en caja.</p>
     </div>
     {% endif %}
 

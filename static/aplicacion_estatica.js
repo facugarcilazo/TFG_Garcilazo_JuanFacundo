@@ -258,7 +258,7 @@ vistas.codigo = (p, id) => {
             ${c.monto_ahorro > 0 ? `<option value="ahorro">Donar ahorro de esta compra (${dinero(c.monto_ahorro)})</option>` : ''}<option value="personalizado">Donar monto específico</option></select>
             <input type="number" step="0.01" min="1" name="monto_personalizado" id="monto-personalizado" class="form-control" placeholder="Escribir monto a donar" style="display:none;">
             <button type="submit" class="btn-primary">Confirmar Donación</button></form></div>`;
-    } else if (c.monto_donacion > 0) donacion = `<div class="card" style="max-width:400px;"><h4 class="neon-text-alt" style="margin:0;">¡Has donado ${dinero(c.monto_donacion)}! Gracias.</h4></div>`;
+    } else if (c.monto_donacion > 0) donacion = `<div class="card" style="width:100%;max-width:400px;text-align:center;"><h4 class="neon-text-alt" style="margin:0 0 .4rem;">¡Has donado ${dinero(c.monto_donacion)}! Gracias.</h4><p style="margin:0;font-size:.9rem;color:#bbb;">Tu código QR ya incluye la donación y está listo para presentar en caja.</p></div>`;
     return `<div class="fade-in" style="display:flex;flex-direction:column;align-items:center;text-align:center;padding:2rem;">
     <h1 class="neon-text" style="font-size:2.5rem;text-transform:uppercase;letter-spacing:2px;">Presenta este código en caja</h1>
     <h2 style="font-size:1.8rem;margin-bottom:2rem;">Tu compra es de <span class="neon-text-alt">${dinero(c.monto_total)}</span></h2>
@@ -448,7 +448,7 @@ eventos.codigo = () => {
         const c = bd.codigos_descuento.find((x) => x.id === parseInt(form.dataset.id, 10));
         if (!c || c.usuario_id !== usuarioActual.id) return;
         c.monto_donacion = tipo.value === 'ahorro' ? c.monto_ahorro : parseFloat(monto.value || 0);
-        await guardarBd(); aviso(`¡Gracias por tu donación de ${dinero(c.monto_donacion)}!`); ir('/cliente');
+        await guardarBd(); aviso(`¡Gracias por tu donación de ${dinero(c.monto_donacion)}!`); render();
     };
 };
 
