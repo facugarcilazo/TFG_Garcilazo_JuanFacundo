@@ -21,11 +21,11 @@
         <div class="nav-links">
             {% if usuario_actual.is_authenticated %}
             {% if usuario_actual.rol == 'mercado' %}
-            <a href="{{ url_for('panel_mercado') }}">Panel Mercado</a>
+            <a href="{{ url_for('panel_mercado') }}" class="btn-outline">Panel Mercado</a>
             {% else %}
-            <a href="{{ url_for('cliente_inicio') }}">Mi Panel</a>
+            <a href="{{ url_for('cliente_inicio') }}" class="btn-outline">Mi Panel</a>
             {% endif %}
-            <a href="{{ url_for('autenticacion.perfil') }}">Mi Perfil</a>
+            <a href="{{ url_for('autenticacion.perfil') }}" class="btn-outline">Mi Perfil</a>
             <a href="{{ url_for('autenticacion.cerrar_sesion') }}" class="btn-outline">Salir</a>
             {% else %}
             <a href="{{ url_for('autenticacion.iniciar_sesion') }}" class="btn-outline">Ingresar</a>

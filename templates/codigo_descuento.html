@@ -11,9 +11,14 @@
     <h2 style="font-size: 1.8rem; margin-bottom: 2rem; color: var(--texto-principal);">
         Tu compra es de <span class="neon-text-alt" style="font-weight: bold;">${{ "%.2f"|format(codigo.monto_total) }}</span>
     </h2>
+    {% if codigo.monto_donacion > 0 %}
+    <p style="font-size: 1.15rem; margin: -1rem 0 1.5rem; color: #4CAF50;">
+        ❤️ Donación incluida: <strong>${{ "%.2f"|format(codigo.monto_donacion) }}</strong>
+    </p>
+    {% endif %}
 
     <div style="background-color: white; padding: 1.5rem; border-radius: 12px; box-shadow: 0 0 30px rgba(102, 252, 241, 0.3); margin-bottom: 2rem;">
-        <img src="https://api.qrserver.com/v1/create-qr-code/?size=250x250&data={{ codigo.codigo }}" alt="Código QR" style="display: block;">
+        <img src="https://api.qrserver.com/v1/create-qr-code/?size=250x250&data={{ codigo.codigo }}&t={{ codigo.monto_donacion }}" alt="Código QR" style="display: block;">
     </div>
     
     <h3 style="letter-spacing: 3px; font-size: 1.5rem; margin-bottom: 2rem; color: var(--azul-neon);">{{ codigo.codigo }}</h3>

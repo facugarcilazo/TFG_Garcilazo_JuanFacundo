@@ -11,6 +11,7 @@ from models import (
     ListaCompras,
     ItemListaCompras,
     CodigoDescuento,
+    RendicionDonacion,
 )
 
 # URL de tu base de datos exclusiva de Firebase Realtime Database para Maipú Ahorra
@@ -117,6 +118,17 @@ def exportar_bd_a_diccionario():
                 "monto_total": cd.monto_total,
             }
             for cd in CodigoDescuento.query.order_by(CodigoDescuento.id).all()
+        ],
+        "rendiciones_donacion": [
+            {
+                "id": rd.id,
+                "mercado_id": rd.mercado_id,
+                "entidad_destino": rd.entidad_destino,
+                "monto": rd.monto,
+                "comprobante": rd.comprobante,
+                "fecha_rendicion": rd.fecha_rendicion.isoformat() if rd.fecha_rendicion else None,
+            }
+            for rd in RendicionDonacion.query.order_by(RendicionDonacion.id).all()
         ],
     }
 
@@ -268,6 +280,20 @@ def traer_de_firebase():
             cd.monto_ahorro = float(datos_cd.get("monto_ahorro", datos_cd.get("savings_amount", 0.0)))
             cd.monto_donacion = float(datos_cd.get("monto_donacion", datos_cd.get("donation_amount", 0.0)))
             cd.monto_total = float(datos_cd.get("monto_total", datos_cd.get("total_amount", 0.0)))
+
+        # Sincronizar Rendiciones de Donaciones
+        for datos_rd in (datos_nube.get("rendiciones_donacion") or []):
+            if not datos_rd:
+                continue
+            rd = RendicionDonacion.query.get(datos_rd["id"])
+            if not rd:
+                rd = RendicionDonacion(id=datos_rd["id"])
+                db.session.add(rd)
+            rd.mercado_id = datos_rd.get("mercado_id")
+            rd.entidad_destino = datos_rd.get("entidad_destino", "")
+            rd.monto = float(datos_rd.get("monto", 0.0))
+            rd.comprobante = datos_rd.get("comprobante")
+            rd.fecha_rendicion = _analizar_fecha(datos_rd.get("fecha_rendicion"))
 
         db.session.commit()
         print("[Sincronización Firebase] Datos sincronizados desde Firebase Realtime Database.")

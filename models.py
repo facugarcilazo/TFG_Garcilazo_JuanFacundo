@@ -37,6 +37,7 @@ class Mercado(db.Model):
 
     precios = db.relationship('PrecioMercado', backref='mercado', lazy=True)
     codigos_descuento = db.relationship('CodigoDescuento', backref='mercado', lazy=True)
+    rendiciones_donacion = db.relationship('RendicionDonacion', backref='mercado', lazy=True)
 
 
 class Producto(db.Model):
@@ -113,3 +114,18 @@ class CodigoDescuento(db.Model):
     monto_ahorro = db.Column(db.Float, default=0.0)
     monto_donacion = db.Column(db.Float, default=0.0)
     monto_total = db.Column(db.Float, default=0.0)
+
+
+class RendicionDonacion(db.Model):
+    """
+    Registro de entrega o transferencia de fondos desde la Caja de Donaciones
+    de un mercado hacia una entidad beneficiaria.
+    """
+    __tablename__ = 'rendicion_donacion'
+
+    id = db.Column(db.Integer, primary_key=True)
+    mercado_id = db.Column(db.Integer, db.ForeignKey('mercado.id'), nullable=False)
+    entidad_destino = db.Column(db.String(150), nullable=False)
+    monto = db.Column(db.Float, nullable=False)
+    comprobante = db.Column(db.String(100), nullable=True)
+    fecha_rendicion = db.Column(db.DateTime, default=datetime.utcnow)

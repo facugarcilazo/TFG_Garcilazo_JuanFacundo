@@ -31,6 +31,96 @@
         </div>
     </div>
 
+    <!-- Sección Caja de Donaciones -->
+    <div class="card" style="margin-bottom: 2.5rem; border: 1px solid var(--rosa-neon); background: rgba(31, 40, 51, 0.55);">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.2rem;">
+            <div>
+                <h3 class="neon-text-alt" style="margin: 0;">❤️ Caja de Donaciones</h3>
+                <p style="margin: 0.25rem 0 0; font-size: 0.9rem; color: #bbb;">Fondos recaudados en caja por donaciones de pedidos canjeados para rendir a entidades beneficiarias.</p>
+            </div>
+            {% if caja_donaciones.saldo_pendiente > 0 %}
+            <button type="button" class="btn-primary" onclick="alternarFormRendicion()" style="padding: 0.65rem 1.3rem;">Registrar Entrega / Rendición</button>
+            {% else %}
+            <span style="font-size: 0.9rem; color: #888; border: 1px solid rgba(255,255,255,0.15); padding: 0.45rem 0.9rem; border-radius: 20px;">Sin saldo pendiente</span>
+            {% endif %}
+        </div>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; margin-bottom: 1.2rem;">
+            <div style="background: rgba(11, 12, 16, 0.55); border: 1px solid rgba(255, 42, 75, 0.35); border-radius: 8px; padding: 1rem; text-align: center;">
+                <div style="font-size: 0.85rem; color: #bbb; margin-bottom: 0.3rem;">Saldo Pendiente en Caja</div>
+                <div class="neon-text-alt" style="font-size: 1.8rem; font-weight: bold;">${{ "%.2f"|format(caja_donaciones.saldo_pendiente) }}</div>
+            </div>
+            <div style="background: rgba(11, 12, 16, 0.55); border: 1px solid rgba(76, 175, 80, 0.35); border-radius: 8px; padding: 1rem; text-align: center;">
+                <div style="font-size: 0.85rem; color: #bbb; margin-bottom: 0.3rem;">Total Rendido / Entregado</div>
+                <div style="font-size: 1.8rem; font-weight: bold; color: #4CAF50;">${{ "%.2f"|format(caja_donaciones.total_rendido) }}</div>
+            </div>
+            <div style="background: rgba(11, 12, 16, 0.55); border: 1px solid rgba(102, 252, 241, 0.25); border-radius: 8px; padding: 1rem; text-align: center;">
+                <div style="font-size: 0.85rem; color: #bbb; margin-bottom: 0.3rem;">Recaudado Histórico</div>
+                <div class="neon-text" style="font-size: 1.8rem; font-weight: bold;">${{ "%.2f"|format(caja_donaciones.total_recaudado) }}</div>
+            </div>
+        </div>
+
+        {% if caja_donaciones.saldo_pendiente > 0 %}
+        <div id="formularioRendicion" style="display: none; background: rgba(11, 12, 16, 0.7); border: 1px solid var(--azul-neon); border-radius: 8px; padding: 1.25rem; margin-bottom: 1.2rem;">
+            <h4 class="neon-text" style="margin-top: 0;">Registrar Rendición de Donación</h4>
+            <form method="POST" action="{{ url_for('mercado_rendir_donacion') }}">
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin-bottom: 1rem;">
+                    <div>
+                        <label for="entidad_destino">Entidad Beneficiaria</label>
+                        <input type="text" id="entidad_destino" name="entidad_destino" list="entidades_sugeridas" class="form-control" placeholder="Ej: Banco de Alimentos Mendoza" required>
+                        <datalist id="entidades_sugeridas">
+                            <option value="Banco de Alimentos Mendoza">
+                            <option value="Comedor Comunitario Maipú">
+                            <option value="Cruz Roja Filial Mendoza">
+                            <option value="Cáritas Parroquial Maipú">
+                        </datalist>
+                    </div>
+                    <div>
+                        <label for="monto_rendicion">Monto a Rendir ($)</label>
+                        <input type="number" step="0.01" min="0.01" max="{{ '%.2f'|format(caja_donaciones.saldo_pendiente) }}" id="monto_rendicion" name="monto" value="{{ '%.2f'|format(caja_donaciones.saldo_pendiente) }}" class="form-control" required>
+                    </div>
+                    <div>
+                        <label for="comprobante_rendicion">N° Comprobante / Referencia (opcional)</label>
+                        <input type="text" id="comprobante_rendicion" name="comprobante" class="form-control" placeholder="Ej: TRANSF-001234">
+                    </div>
+                </div>
+                <div style="display: flex; gap: 0.75rem;">
+                    <button type="submit" class="btn-primary">Confirmar Rendición</button>
+                    <button type="button" class="btn-outline" onclick="alternarFormRendicion()">Cancelar</button>
+                </div>
+            </form>
+        </div>
+        {% endif %}
+
+        {% if rendiciones_donacion %}
+        <details style="margin-top: 0.5rem;">
+            <summary style="cursor: pointer; color: var(--azul-neon); font-weight: 600;">Ver Historial de Rendiciones ({{ rendiciones_donacion|length }})</summary>
+            <div style="overflow-x: auto; margin-top: 0.8rem;">
+                <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 0.92rem;">
+                    <thead>
+                        <tr style="border-bottom: 1px solid var(--azul-neon-oscuro); color: var(--azul-neon);">
+                            <th style="padding: 0.65rem;">Fecha</th>
+                            <th style="padding: 0.65rem;">Entidad Beneficiaria</th>
+                            <th style="padding: 0.65rem;">Comprobante</th>
+                            <th style="padding: 0.65rem; text-align: right;">Monto</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for rendicion in rendiciones_donacion %}
+                        <tr style="border-bottom: 1px solid rgba(255,255,255,0.08);">
+                            <td style="padding: 0.65rem; color: #aaa;">{{ rendicion.fecha_rendicion.strftime('%Y-%m-%d %H:%M') }}</td>
+                            <td style="padding: 0.65rem; font-weight: 500;">{{ rendicion.entidad_destino }}</td>
+                            <td style="padding: 0.65rem; color: #bbb;">{{ rendicion.comprobante or '—' }}</td>
+                            <td style="padding: 0.65rem; text-align: right; color: #4CAF50; font-weight: bold;">${{ "%.2f"|format(rendicion.monto) }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </details>
+        {% endif %}
+    </div>
+
     <div style="margin-bottom: 3rem; text-align: center;">
         <button class="btn-primary" onclick="alternarAgregarProducto()" style="font-size: 1.1rem; padding: 0.8rem 2rem;">+ Nuevo Producto</button>
     </div>
@@ -187,6 +277,12 @@
 </div>
 
 <script>
+    function alternarFormRendicion() {
+        const formulario = document.getElementById('formularioRendicion');
+        if (!formulario) return;
+        formulario.style.display = formulario.style.display === 'none' ? 'block' : 'none';
+    }
+
     function alternarAgregarProducto() {
         const formulario = document.getElementById('formularioAgregarProducto');
         if (formulario.style.display === 'none') {

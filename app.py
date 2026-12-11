@@ -15,6 +15,7 @@ from models import (
     ListaCompras,
     ItemListaCompras,
     CodigoDescuento,
+    RendicionDonacion,
 )
 
 correo_instancia = Mail()
@@ -97,12 +98,75 @@ def crear_aplicacion():
             'clientes_unicos_mes': clientes_unicos_mes,
         }
 
+        # --- CAJA DE DONACIONES DEL MERCADO ---
+        total_recaudado_donaciones = round(
+            sum((c.monto_donacion or 0.0) for c in codigos if c.utilizado and (c.monto_donacion or 0.0) > 0),
+            2,
+        )
+        rendiciones_donacion = (
+            RendicionDonacion.query
+            .filter_by(mercado_id=mercado.id)
+            .order_by(RendicionDonacion.fecha_rendicion.desc())
+            .all()
+        )
+        total_rendido_donaciones = round(sum(r.monto for r in rendiciones_donacion), 2)
+        saldo_caja_donaciones = max(0.0, round(total_recaudado_donaciones - total_rendido_donaciones, 2))
+
+        caja_donaciones = {
+            'total_recaudado': total_recaudado_donaciones,
+            'total_rendido': total_rendido_donaciones,
+            'saldo_pendiente': saldo_caja_donaciones,
+        }
+
         return render_template(
             'panel_mercado.html',
             todos_productos=todos_productos,
             precios_mercado=precios_mercado,
             estadisticas_bi=estadisticas_bi,
+            caja_donaciones=caja_donaciones,
+            rendiciones_donacion=rendiciones_donacion,
         )
+
+    @aplicacion.route('/mercado/rendir_donacion', methods=['POST'])
+    @login_required
+    def mercado_rendir_donacion():
+        if current_user.rol != 'mercado':
+            return redirect(url_for('inicio'))
+
+        mercado = current_user.mercados[0]
+        entidad_destino = (request.form.get('entidad_destino') or '').strip()
+        monto = request.form.get('monto', type=float)
+        comprobante = (request.form.get('comprobante') or '').strip() or None
+
+        if not entidad_destino:
+            flash('Indicá la entidad beneficiaria de la donación.', 'error')
+            return redirect(url_for('panel_mercado'))
+
+        codigos = CodigoDescuento.query.filter_by(mercado_id=mercado.id, utilizado=True).all()
+        total_recaudado = round(sum((c.monto_donacion or 0.0) for c in codigos if (c.monto_donacion or 0.0) > 0), 2)
+        total_rendido = round(
+            sum(r.monto for r in RendicionDonacion.query.filter_by(mercado_id=mercado.id).all()),
+            2,
+        )
+        saldo_pendiente = max(0.0, round(total_recaudado - total_rendido, 2))
+
+        if not monto or monto <= 0:
+            flash('El monto a rendir debe ser mayor a $0.', 'error')
+            return redirect(url_for('panel_mercado'))
+        if monto > saldo_pendiente + 0.001:
+            flash(f'No podés rendir más que el saldo disponible en caja (${saldo_pendiente:.2f}).', 'error')
+            return redirect(url_for('panel_mercado'))
+
+        nueva_rendicion = RendicionDonacion(
+            mercado_id=mercado.id,
+            entidad_destino=entidad_destino,
+            monto=round(monto, 2),
+            comprobante=comprobante,
+        )
+        db.session.add(nueva_rendicion)
+        db.session.commit()
+        flash(f'¡Rendición registrada! Se destinaron ${nueva_rendicion.monto:.2f} a "{entidad_destino}".', 'success')
+        return redirect(url_for('panel_mercado'))
 
     @aplicacion.route('/mercado/actualizar_precio', methods=['POST'])
     @login_required
@@ -220,6 +284,8 @@ def crear_aplicacion():
         subtotal = 0.0
         monto_descuento = 0.0
         total_final = 0.0
+        monto_donacion = 0.0
+        total_cobrar_caja = 0.0
         usuario_comprador = None
 
         if codigo_texto:
@@ -254,6 +320,8 @@ def crear_aplicacion():
 
                 monto_descuento = subtotal * (codigo_escaneado.porcentaje_descuento / 100.0)
                 total_final = subtotal - monto_descuento
+                monto_donacion = float(codigo_escaneado.monto_donacion or 0.0)
+                total_cobrar_caja = total_final + monto_donacion
 
         return render_template(
             'escanear_codigo.html',
@@ -265,6 +333,8 @@ def crear_aplicacion():
             subtotal=subtotal,
             monto_descuento=monto_descuento,
             total_final=total_final,
+            monto_donacion=monto_donacion,
+            total_cobrar_caja=total_cobrar_caja,
         )
 
     @aplicacion.route('/mercado/escanear/confirmar/<int:codigo_id>', methods=['POST'])
@@ -277,9 +347,17 @@ def crear_aplicacion():
         if codigo.utilizado:
             flash(f'El código {codigo.codigo} ya había sido utilizado anteriormente.', 'error')
         else:
+            mercado = current_user.mercados[0]
             codigo.utilizado = True
+            codigo.mercado_id = mercado.id
             db.session.commit()
-            flash(f'¡Venta aceptada! El código {codigo.codigo} fue canjeado con éxito.', 'success')
+            if codigo.monto_donacion and codigo.monto_donacion > 0:
+                flash(
+                    f'¡Venta aceptada! El código {codigo.codigo} fue canjeado y se acreditaron ${codigo.monto_donacion:.2f} en tu Caja de Donaciones.',
+                    'success',
+                )
+            else:
+                flash(f'¡Venta aceptada! El código {codigo.codigo} fue canjeado con éxito.', 'success')
 
         return redirect(url_for('mercado_escanear'))
 

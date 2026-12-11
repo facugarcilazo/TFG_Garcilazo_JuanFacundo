@@ -6,7 +6,7 @@
  * escape de HTML y cupones de uso único.
  */
 const URL_FIREBASE = 'https://maipu-ahorra-default-rtdb.firebaseio.com/maipu_ahorra_bd.json';
-const TABLAS = ['usuarios', 'mercados', 'productos', 'precios_mercado', 'listas_compras', 'items_lista_compras', 'codigos_descuento'];
+const TABLAS = ['usuarios', 'mercados', 'productos', 'precios_mercado', 'listas_compras', 'items_lista_compras', 'codigos_descuento', 'rendiciones_donacion'];
 
 let bd = {};
 let usuarioActual = null;
@@ -82,8 +82,8 @@ const producto = (id) => bd.productos.find((p) => p.id === id);
 function navegacion() {
     const nav = document.getElementById('enlaces-navegacion');
     if (usuarioActual) {
-        const panel = usuarioActual.rol === 'mercado' ? '<a href="#/mercado">Panel Mercado</a>' : '<a href="#/cliente">Mi Panel</a>';
-        nav.innerHTML = `${panel}<a href="#/perfil">Mi Perfil</a><a href="#" id="salir" class="btn-outline">Salir</a>`;
+        const panel = usuarioActual.rol === 'mercado' ? '<a href="#/mercado" class="btn-outline">Panel Mercado</a>' : '<a href="#/cliente" class="btn-outline">Mi Panel</a>';
+        nav.innerHTML = `${panel}<a href="#/perfil" class="btn-outline">Mi Perfil</a><a href="#" id="salir" class="btn-outline">Salir</a>`;
         document.getElementById('salir').onclick = (e) => { e.preventDefault(); cerrarSesion(); };
     } else {
         nav.innerHTML = '<a href="#/login" class="btn-outline">Ingresar</a><a href="#/registro" class="btn-primary">Registrarse</a>';
@@ -258,11 +258,13 @@ vistas.codigo = (p, id) => {
             ${c.monto_ahorro > 0 ? `<option value="ahorro">Donar ahorro de esta compra (${dinero(c.monto_ahorro)})</option>` : ''}<option value="personalizado">Donar monto específico</option></select>
             <input type="number" step="0.01" min="1" name="monto_personalizado" id="monto-personalizado" class="form-control" placeholder="Escribir monto a donar" style="display:none;">
             <button type="submit" class="btn-primary">Confirmar Donación</button></form></div>`;
-    } else if (c.monto_donacion > 0) donacion = `<div class="card" style="width:100%;max-width:400px;text-align:center;"><h4 class="neon-text-alt" style="margin:0 0 .4rem;">¡Has donado ${dinero(c.monto_donacion)}! Gracias.</h4><p style="margin:0;font-size:.9rem;color:#bbb;">Tu código QR ya incluye la donación y está listo para presentar en caja.</p></div>`;
+    } else if (c.monto_donacion > 0) donacion = `<div class="card" style="width:100%;max-width:400px;text-align:center;border:1px solid var(--azul-neon);"><h4 class="neon-text-alt" style="margin:0 0 .4rem;">¡Has donado ${dinero(c.monto_donacion)}! Gracias.</h4><p style="margin:0;font-size:.9rem;color:#bbb;">Tu código QR se actualizó con la donación y sigue listo para presentar en caja.</p></div>`;
+    const resumenDonacion = c.monto_donacion > 0 ? `<p style="font-size:1.15rem;margin:-1rem 0 1.5rem;color:#4CAF50;">❤️ Donación incluida: <strong>${dinero(c.monto_donacion)}</strong></p>` : '';
+    const urlQr = `https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(c.codigo)}&t=${c.monto_donacion}`;
     return `<div class="fade-in" style="display:flex;flex-direction:column;align-items:center;text-align:center;padding:2rem;">
     <h1 class="neon-text" style="font-size:2.5rem;text-transform:uppercase;letter-spacing:2px;">Presenta este código en caja</h1>
-    <h2 style="font-size:1.8rem;margin-bottom:2rem;">Tu compra es de <span class="neon-text-alt">${dinero(c.monto_total)}</span></h2>
-    <div style="background:#fff;padding:1.5rem;border-radius:12px;box-shadow:0 0 30px rgba(102,252,241,.3);margin-bottom:2rem;"><img src="https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(c.codigo)}" alt="Código QR"></div>
+    <h2 style="font-size:1.8rem;margin-bottom:2rem;">Tu compra es de <span class="neon-text-alt">${dinero(c.monto_total)}</span></h2>${resumenDonacion}
+    <div style="background:#fff;padding:1.5rem;border-radius:12px;box-shadow:0 0 30px rgba(102,252,241,.3);margin-bottom:2rem;"><img src="${urlQr}" alt="Código QR" style="display:block;"></div>
     <h3 style="letter-spacing:3px;font-size:1.5rem;margin-bottom:2rem;color:var(--azul-neon);">${esc(c.codigo)}</h3>${donacion}
     <div style="margin-top:3rem;"><a href="#/cliente" class="btn-outline">Volver a Mi Panel</a></div></div>`;
 };
@@ -275,6 +277,26 @@ vistas.mercado = () => {
     const delMes = codigos.filter((c) => new Date(c.fecha_creacion).getMonth() === mes);
     const unicos = (a) => new Set(a.map((c) => c.usuario_id)).size;
     const suma = (a) => a.reduce((s, c) => s + c.monto_total, 0);
+    const totalRecaudado = Math.round(codigos.filter((c) => c.utilizado && (c.monto_donacion || 0) > 0).reduce((s, c) => s + Number(c.monto_donacion || 0), 0) * 100) / 100;
+    const rendiciones = (bd.rendiciones_donacion || []).filter((r) => r.mercado_id === mercado.id).sort((a, b) => new Date(b.fecha_rendicion) - new Date(a.fecha_rendicion));
+    const totalRendido = Math.round(rendiciones.reduce((s, r) => s + Number(r.monto || 0), 0) * 100) / 100;
+    const saldoCaja = Math.max(0, Math.round((totalRecaudado - totalRendido) * 100) / 100);
+    const filasRendiciones = rendiciones.map((r) => `<tr style="border-bottom:1px solid rgba(255,255,255,.08);"><td style="padding:.65rem;color:#aaa;">${fecha(r.fecha_rendicion)}</td><td style="padding:.65rem;font-weight:500;">${esc(r.entidad_destino)}</td><td style="padding:.65rem;color:#bbb;">${esc(r.comprobante || '—')}</td><td style="padding:.65rem;text-align:right;color:#4CAF50;font-weight:bold;">${dinero(r.monto)}</td></tr>`).join('');
+    const cajaDonacionesHtml = `<div class="card" style="margin-bottom:2.5rem;border:1px solid var(--rosa-neon);background:rgba(31,40,51,.55);">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1rem;margin-bottom:1.2rem;">
+            <div><h3 class="neon-text-alt" style="margin:0;">❤️ Caja de Donaciones</h3><p style="margin:.25rem 0 0;font-size:.9rem;color:#bbb;">Fondos recaudados en caja por donaciones de pedidos canjeados para rendir a entidades beneficiarias.</p></div>
+            ${saldoCaja > 0 ? '<button type="button" id="alternar-rendicion" class="btn-primary" style="padding:.65rem 1.3rem;">Registrar Entrega / Rendición</button>' : '<span style="font-size:.9rem;color:#888;border:1px solid rgba(255,255,255,.15);padding:.45rem .9rem;border-radius:20px;">Sin saldo pendiente</span>'}</div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:1rem;margin-bottom:1.2rem;">
+            <div style="background:rgba(11,12,16,.55);border:1px solid rgba(255,42,75,.35);border-radius:8px;padding:1rem;text-align:center;"><div style="font-size:.85rem;color:#bbb;margin-bottom:.3rem;">Saldo Pendiente en Caja</div><div class="neon-text-alt" style="font-size:1.8rem;font-weight:bold;">${dinero(saldoCaja)}</div></div>
+            <div style="background:rgba(11,12,16,.55);border:1px solid rgba(76,175,80,.35);border-radius:8px;padding:1rem;text-align:center;"><div style="font-size:.85rem;color:#bbb;margin-bottom:.3rem;">Total Rendido / Entregado</div><div style="font-size:1.8rem;font-weight:bold;color:#4CAF50;">${dinero(totalRendido)}</div></div>
+            <div style="background:rgba(11,12,16,.55);border:1px solid rgba(102,252,241,.25);border-radius:8px;padding:1rem;text-align:center;"><div style="font-size:.85rem;color:#bbb;margin-bottom:.3rem;">Recaudado Histórico</div><div class="neon-text" style="font-size:1.8rem;font-weight:bold;">${dinero(totalRecaudado)}</div></div></div>
+        ${saldoCaja > 0 ? `<div id="caja-rendicion" style="display:none;background:rgba(11,12,16,.7);border:1px solid var(--azul-neon);border-radius:8px;padding:1.25rem;margin-bottom:1.2rem;"><h4 class="neon-text" style="margin-top:0;">Registrar Rendición de Donación</h4>
+            <form id="form-rendicion"><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1rem;margin-bottom:1rem;">
+                <div><label>Entidad Beneficiaria</label><input type="text" name="entidad_destino" list="entidades-sugeridas" class="form-control" placeholder="Ej: Banco de Alimentos Mendoza" required><datalist id="entidades-sugeridas"><option value="Banco de Alimentos Mendoza"><option value="Comedor Comunitario Maipú"><option value="Cruz Roja Filial Mendoza"><option value="Cáritas Parroquial Maipú"></datalist></div>
+                <div><label>Monto a Rendir ($)</label><input type="number" step="0.01" min="0.01" max="${saldoCaja.toFixed(2)}" name="monto" value="${saldoCaja.toFixed(2)}" class="form-control" required></div>
+                <div><label>N° Comprobante / Referencia (opcional)</label><input type="text" name="comprobante" class="form-control" placeholder="Ej: TRANSF-001234"></div></div>
+            <div style="display:flex;gap:.75rem;"><button type="submit" class="btn-primary">Confirmar Rendición</button><button type="button" id="cancelar-rendicion" class="btn-outline">Cancelar</button></div></form></div>` : ''}
+        ${rendiciones.length ? `<details style="margin-top:.5rem;"><summary style="cursor:pointer;color:var(--azul-neon);font-weight:600;">Ver Historial de Rendiciones (${rendiciones.length})</summary><div style="overflow-x:auto;margin-top:.8rem;"><table style="width:100%;border-collapse:collapse;text-align:left;font-size:.92rem;"><thead><tr style="border-bottom:1px solid var(--azul-neon-oscuro);color:var(--azul-neon);"><th style="padding:.65rem;">Fecha</th><th style="padding:.65rem;">Entidad Beneficiaria</th><th style="padding:.65rem;">Comprobante</th><th style="padding:.65rem;text-align:right;">Monto</th></tr></thead><tbody>${filasRendiciones}</tbody></table></div></details>` : ''}</div>`;
     const precios = bd.precios_mercado.filter((pm) => pm.mercado_id === mercado.id);
     const opciones = bd.productos.map((x) => `<option value="${x.id}">${esc(x.nombre)} (${esc(x.categoria)})</option>`).join('');
     const filas = precios.map((pm) => { const x = producto(pm.producto_id); return `<tr style="border-bottom:1px solid rgba(102,252,241,.2);">
@@ -288,6 +310,7 @@ vistas.mercado = () => {
         <div class="card" style="text-align:center;border:1px solid var(--azul-neon);"><h4>Listas de Compras (Mes)</h4><div class="neon-text" style="font-size:2.5rem;font-weight:bold;">${delMes.length}</div><p style="font-size:.8rem;color:#888;">Histórico global: ${codigos.length}</p></div>
         <div class="card" style="text-align:center;border:1px solid var(--rosa-neon);"><h4>Clientes Nuevos (Mes)</h4><div class="neon-text-alt" style="font-size:2.5rem;font-weight:bold;">${unicos(delMes)}</div><p style="font-size:.8rem;color:#888;">Histórico global: ${unicos(codigos)}</p></div>
         <div class="card" style="text-align:center;border:1px solid var(--azul-neon-oscuro);"><h4>Ingresos Potenciales (Mes)</h4><div style="font-size:2.5rem;font-weight:bold;color:#4CAF50;">${dinero(suma(delMes))}</div><p style="font-size:.8rem;color:#888;">Histórico global: ${dinero(suma(codigos))}</p></div></div>
+    ${cajaDonacionesHtml}
     <div style="margin-bottom:3rem;text-align:center;"><button id="alternar-nuevo" class="btn-primary" style="font-size:1.1rem;padding:.8rem 2rem;">+ Nuevo Producto</button></div>
     <div id="caja-nuevo" class="card" style="display:none;margin-bottom:2rem;border-color:var(--azul-neon);"><h3 class="neon-text">Actualizar Precio de Producto</h3>
     <form id="form-precio"><div style="margin-bottom:1.5rem;"><label style="margin-right:1rem;cursor:pointer;"><input type="radio" name="modo" value="existente" checked> Seleccionar Existente</label><label style="cursor:pointer;"><input type="radio" name="modo" value="nuevo"> Crear Nuevo Producto</label></div>
@@ -348,8 +371,10 @@ vistas.escanear = (p) => {
     <div style="background:rgba(11,12,16,.6);border:1px solid rgba(102,252,241,.25);border-radius:8px;padding:1.25rem;margin-bottom:1.5rem;">
         <div style="display:flex;justify-content:space-between;margin-bottom:.6rem;"><span>Valor Subtotal del Pedido:</span><span>${dinero(subtotal)}</span></div>
         <div style="display:flex;justify-content:space-between;margin-bottom:.6rem;color:var(--azul-neon);"><span>Descuento por usar la App (${codigo.porcentaje_descuento.toFixed(0)}%):</span><span>- ${dinero(descuento)}</span></div>
-        <div style="display:flex;justify-content:space-between;padding-top:.6rem;border-top:1px solid rgba(255,255,255,.15);font-size:1.4rem;font-weight:bold;"><span class="neon-text">TOTAL A COBRAR EN CAJA:</span><span style="color:#4CAF50;">${dinero(subtotal - descuento)}</span></div>
-        <div style="margin-top:1rem;padding-top:.8rem;border-top:1px dashed rgba(255,255,255,.15);display:flex;justify-content:space-between;"><span>Donación realizada por el comprador:</span>${codigo.monto_donacion > 0 ? `<span class="neon-text-alt" style="font-weight:bold;">❤️ ${dinero(codigo.monto_donacion)} (Realizada)</span>` : '<span style="color:#888;">Sin donación registrada ($0.00)</span>'}</div></div>
+        <div style="display:flex;justify-content:space-between;margin-bottom:.6rem;"><span>Importe de la Compra (Ingreso Comercio):</span><span style="font-weight:600;">${dinero(subtotal - descuento)}</span></div>
+        <div style="display:flex;justify-content:space-between;margin-bottom:.8rem;"><span>Donación del Comprador <small style="color:#999;">(→ Caja de Donaciones)</small>:</span>${codigo.monto_donacion > 0 ? `<span class="neon-text-alt" style="font-weight:bold;">+ ❤️ ${dinero(codigo.monto_donacion)}</span>` : '<span style="color:#888;">$0.00 (Sin donación)</span>'}</div>
+        <div style="display:flex;justify-content:space-between;padding-top:.8rem;border-top:1px solid rgba(255,255,255,.15);font-size:1.4rem;font-weight:bold;"><span class="neon-text">TOTAL A COBRAR EN CAJA:</span><span style="color:#4CAF50;">${dinero((subtotal - descuento) + Number(codigo.monto_donacion || 0))}</span></div>
+        ${codigo.monto_donacion > 0 ? `<p style="margin:.7rem 0 0;font-size:.85rem;color:#bbb;text-align:right;">Al canjear este pedido, <strong>${dinero(codigo.monto_donacion)}</strong> se acreditarán automáticamente en tu <strong>Caja de Donaciones</strong>.</p>` : ''}</div>
     <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:1rem;"><div style="display:flex;gap:.75rem;flex-wrap:wrap;">
         ${codigo.utilizado ? '' : `<button id="canjear" data-id="${codigo.id}" class="btn-primary" style="padding:.85rem 1.8rem;font-weight:bold;">✓ Aceptar y Canjear Pedido</button>`}
         <a href="#/escanear" class="btn-outline" style="padding:.85rem 1.5rem;border-color:var(--rosa-neon);color:var(--rosa-neon);">✕ Cancelar / Escanear Otro</a></div>
@@ -444,11 +469,15 @@ eventos.codigo = () => {
     tipo.onchange = () => { monto.style.display = tipo.value === 'personalizado' ? 'block' : 'none'; monto.required = tipo.value === 'personalizado'; };
     form.onsubmit = async (e) => {
         e.preventDefault();
+        const boton = form.querySelector('button[type="submit"]');
+        if (boton) { boton.disabled = true; boton.textContent = 'Actualizando QR...'; }
         await cargarBd();
         const c = bd.codigos_descuento.find((x) => x.id === parseInt(form.dataset.id, 10));
         if (!c || c.usuario_id !== usuarioActual.id) return;
         c.monto_donacion = tipo.value === 'ahorro' ? c.monto_ahorro : parseFloat(monto.value || 0);
-        await guardarBd(); aviso(`¡Gracias por tu donación de ${dinero(c.monto_donacion)}!`); render();
+        await guardarBd();
+        aviso(`¡Gracias por tu donación de ${dinero(c.monto_donacion)}! Tu código QR se actualizó.`);
+        await render();
     };
 };
 
@@ -472,6 +501,31 @@ function redimensionarImagen(archivo) {
 
 eventos.mercado = () => {
     const cerrar = () => { document.getElementById('modal-editar').style.display = 'none'; };
+    const btnRendicion = document.getElementById('alternar-rendicion');
+    const cajaRendicion = document.getElementById('caja-rendicion');
+    if (btnRendicion && cajaRendicion) btnRendicion.onclick = () => { cajaRendicion.style.display = cajaRendicion.style.display === 'none' ? 'block' : 'none'; };
+    const btnCancelarRendicion = document.getElementById('cancelar-rendicion');
+    if (btnCancelarRendicion && cajaRendicion) btnCancelarRendicion.onclick = () => { cajaRendicion.style.display = 'none'; };
+    const formRendicion = document.getElementById('form-rendicion');
+    if (formRendicion) formRendicion.onsubmit = async (e) => {
+        e.preventDefault();
+        const f = new FormData(formRendicion);
+        const entidad = (f.get('entidad_destino') || '').trim();
+        const monto = parseFloat(f.get('monto') || 0);
+        const comprobante = (f.get('comprobante') || '').trim() || null;
+        if (!entidad) return aviso('Indicá la entidad beneficiaria de la donación.', 'error');
+        await cargarBd();
+        const mercado = miMercado();
+        const recaudado = Math.round(bd.codigos_descuento.filter((c) => c.mercado_id === mercado.id && c.utilizado && (c.monto_donacion || 0) > 0).reduce((s, c) => s + Number(c.monto_donacion || 0), 0) * 100) / 100;
+        const rendido = Math.round(bd.rendiciones_donacion.filter((r) => r.mercado_id === mercado.id).reduce((s, r) => s + Number(r.monto || 0), 0) * 100) / 100;
+        const saldo = Math.max(0, Math.round((recaudado - rendido) * 100) / 100);
+        if (!monto || monto <= 0) return aviso('El monto a rendir debe ser mayor a $0.', 'error');
+        if (monto > saldo + 0.001) return aviso(`No podés rendir más que el saldo disponible en caja (${dinero(saldo)}).`, 'error');
+        bd.rendiciones_donacion.push({ id: nuevoId('rendiciones_donacion'), mercado_id: mercado.id, entidad_destino: entidad, monto: Math.round(monto * 100) / 100, comprobante, fecha_rendicion: ahora() });
+        await guardarBd();
+        aviso(`¡Rendición registrada! Se destinaron ${dinero(monto)} a "${entidad}".`);
+        render();
+    };
     document.getElementById('alternar-nuevo').onclick = () => { const c = document.getElementById('caja-nuevo'); c.style.display = c.style.display === 'none' ? 'block' : 'none'; };
     document.querySelectorAll('input[name=modo]').forEach((r) => r.onchange = () => {
         const nuevo = document.querySelector('input[name=modo]:checked').value === 'nuevo';
@@ -534,7 +588,13 @@ eventos.escanear = () => {
         await cargarBd();
         const c = bd.codigos_descuento.find((x) => x.id === parseInt(canjear.dataset.id, 10));
         if (c.utilizado) aviso(`El código ${c.codigo} ya había sido utilizado anteriormente.`, 'error');
-        else { c.utilizado = true; await guardarBd(); aviso(`¡Venta aceptada! El código ${c.codigo} fue canjeado con éxito.`); }
+        else {
+            c.utilizado = true;
+            c.mercado_id = miMercado().id;
+            await guardarBd();
+            if (c.monto_donacion > 0) aviso(`¡Venta aceptada! El código ${c.codigo} fue canjeado y se acreditaron ${dinero(c.monto_donacion)} en tu Caja de Donaciones.`);
+            else aviso(`¡Venta aceptada! El código ${c.codigo} fue canjeado con éxito.`);
+        }
         ir('/escanear');
     };
     const form = document.getElementById('form-codigo');
