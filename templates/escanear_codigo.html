@@ -19,7 +19,7 @@
     <!-- SECCIÓN DE ESCANEO Y BÚSQUEDA MANUAL -->
     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1.5rem; margin-bottom: 2rem;">
         
-        <!-- Lector de Cámara QR -->
+        <!-- Lector de cámara QR -->
         <div class="card" style="text-align: center; border: 1px solid var(--azul-neon);">
             <h3 class="neon-text" style="margin-top: 0;">Lector QR con Cámara</h3>
             <p style="font-size: 0.9rem; color: #bbb; margin-bottom: 1rem;">
@@ -39,7 +39,7 @@
             <p id="estado-camara" style="font-size: 0.85rem; color: var(--azul-neon); margin-top: 0.8rem;"></p>
         </div>
 
-        <!-- Ingreso Manual -->
+        <!-- Ingreso manual -->
         <div class="card" style="display: flex; flex-direction: column; justify-content: center;">
             <h3 class="neon-text" style="margin-top: 0;">Ingreso Manual</h3>
             <p style="font-size: 0.9rem; color: #bbb; margin-bottom: 1.5rem;">
@@ -91,7 +91,7 @@
             </div>
         </div>
 
-        <!-- Tabla del Pedido (Sin imágenes) -->
+        <!-- Tabla del pedido -->
         <h3 style="margin-top: 0; margin-bottom: 0.8rem; color: var(--texto-principal);">Detalle del Pedido</h3>
         {% if items_pedido %}
         <div style="overflow-x: auto; margin-bottom: 1.5rem;">
@@ -143,7 +143,7 @@
                 <span style="color: #ddd;">Donación del Comprador <small style="color: #999;">(→ Caja de Donaciones)</small>:</span>
                 {% if monto_donacion > 0 %}
                 <span class="neon-text-alt" style="font-weight: bold;">
-                    + ❤️ ${{ "%.2f"|format(monto_donacion) }}
+                    + ${{ "%.2f"|format(monto_donacion) }}
                 </span>
                 {% else %}
                 <span style="color: #888;">$0.00 (Sin donación)</span>
@@ -161,7 +161,7 @@
             {% endif %}
         </div>
 
-        <!-- Botones de Acción: Aceptar, Cancelar y Extras -->
+        <!-- Botones de aceptar, cancelar y extras -->
         <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
             <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
                 {% if not codigo_escaneado.utilizado %}

@@ -13,7 +13,7 @@
     </h2>
     {% if codigo.monto_donacion > 0 %}
     <p style="font-size: 1.15rem; margin: -1rem 0 1.5rem; color: #4CAF50;">
-        ❤️ Donación incluida: <strong>${{ "%.2f"|format(codigo.monto_donacion) }}</strong>
+         Donación incluida: <strong>${{ "%.2f"|format(codigo.monto_donacion) }}</strong>
     </p>
     {% endif %}
 
@@ -23,7 +23,7 @@
     
     <h3 style="letter-spacing: 3px; font-size: 1.5rem; margin-bottom: 2rem; color: var(--azul-neon);">{{ codigo.codigo }}</h3>
 
-    <!-- Sección de Donación -->
+    <!-- seccion de donación -->
     {% if not codigo.utilizado and codigo.monto_donacion == 0 %}
     <div class="card" style="width: 100%; max-width: 400px; text-align: center;">
         <h4 style="margin-bottom: 1rem;" class="neon-text">¿Quieres donar?</h4>
