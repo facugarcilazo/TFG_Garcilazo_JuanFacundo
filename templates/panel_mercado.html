@@ -121,8 +121,24 @@
         {% endif %}
     </div>
 
-    <div style="margin-bottom: 3rem; text-align: center;">
-        <button class="btn-primary" onclick="alternarAgregarProducto()" style="font-size: 1.1rem; padding: 0.8rem 2rem;">+ Nuevo Producto</button>
+    <div style="margin-bottom: 3rem; display: flex; justify-content: center; gap: 1rem; flex-wrap: wrap;">
+        <button type="button" class="btn-primary" onclick="alternarBuscarProducto()" style="font-size: 1.1rem; padding: 0.8rem 2rem;">🔍 Buscar Producto</button>
+        <button type="button" class="btn-primary" onclick="alternarAgregarProducto()" style="font-size: 1.1rem; padding: 0.8rem 2rem;">+ Nuevo Producto</button>
+    </div>
+
+    <!-- Buscador de productos publicados (oculto por defecto) -->
+    <div id="cajaBuscarProducto" class="card"
+        style="display: none; background-color: rgba(31, 40, 51, 0.5); margin-bottom: 2rem; border-color: var(--azul-neon);">
+        <h3 class="neon-text" style="margin-top: 0;">Buscar Producto en Mis Precios</h3>
+        <div style="display: flex; gap: 1rem; flex-wrap: wrap; align-items: center;">
+            <input type="text" id="entradaBuscarProducto" class="form-control"
+                   placeholder="Buscar por nombre, categoría o ID (ej: Leche, Lácteos, #1)..."
+                   oninput="filtrarTablaProductos()" style="flex: 1; min-width: 240px;">
+            <button type="button" class="btn-outline" onclick="limpiarBusquedaProducto()">Limpiar</button>
+        </div>
+        <p id="sinResultadosBusqueda" style="display: none; color: var(--rosa-neon); margin: 0.8rem 0 0; font-size: 0.9rem;">
+            No se encontraron productos que coincidan con la búsqueda.
+        </p>
     </div>
 
     <!-- Formulario para agregar o actualizar precio de producto (oculto por defecto) -->
@@ -241,7 +257,7 @@
                     <th style="padding: 1rem;">Acciones</th>
                 </tr>
             </thead>
-            <tbody>
+            <tbody id="cuerpoTablaPrecios">
                 {% for precio_mercado in precios_mercado %}
                 <tr style="border-bottom: 1px solid rgba(102, 252, 241, 0.2);">
                     <td style="padding: 1rem; color: #aaa;">#{{ precio_mercado.producto.id }}</td>
@@ -277,6 +293,47 @@
 </div>
 
 <script>
+    function alternarBuscarProducto() {
+        const caja = document.getElementById('cajaBuscarProducto');
+        const entrada = document.getElementById('entradaBuscarProducto');
+        if (caja.style.display === 'none') {
+            caja.style.display = 'block';
+            caja.classList.add('fade-in');
+            entrada.focus();
+        } else {
+            caja.style.display = 'none';
+        }
+    }
+
+    function normalizarTexto(texto) {
+        return String(texto || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    }
+
+    function filtrarTablaProductos() {
+        const consulta = normalizarTexto(document.getElementById('entradaBuscarProducto').value.trim());
+        const filas = document.querySelectorAll('#cuerpoTablaPrecios tr');
+        let visibles = 0;
+        filas.forEach((fila) => {
+            const textoFila = normalizarTexto(
+                (fila.cells[0]?.textContent || '') + ' ' +
+                (fila.cells[1]?.textContent || '') + ' ' +
+                (fila.cells[2]?.textContent || '')
+            );
+            const coincide = !consulta || textoFila.includes(consulta);
+            fila.style.display = coincide ? '' : 'none';
+            if (coincide) visibles++;
+        });
+        const aviso = document.getElementById('sinResultadosBusqueda');
+        if (aviso) aviso.style.display = (consulta && visibles === 0) ? 'block' : 'none';
+    }
+
+    function limpiarBusquedaProducto() {
+        const entrada = document.getElementById('entradaBuscarProducto');
+        entrada.value = '';
+        filtrarTablaProductos();
+        entrada.focus();
+    }
+
     function alternarFormRendicion() {
         const formulario = document.getElementById('formularioRendicion');
         if (!formulario) return;

@@ -311,7 +311,13 @@ vistas.mercado = () => {
         <div class="card" style="text-align:center;border:1px solid var(--rosa-neon);"><h4>Clientes Nuevos (Mes)</h4><div class="neon-text-alt" style="font-size:2.5rem;font-weight:bold;">${unicos(delMes)}</div><p style="font-size:.8rem;color:#888;">Histórico global: ${unicos(codigos)}</p></div>
         <div class="card" style="text-align:center;border:1px solid var(--azul-neon-oscuro);"><h4>Ingresos Potenciales (Mes)</h4><div style="font-size:2.5rem;font-weight:bold;color:#4CAF50;">${dinero(suma(delMes))}</div><p style="font-size:.8rem;color:#888;">Histórico global: ${dinero(suma(codigos))}</p></div></div>
     ${cajaDonacionesHtml}
-    <div style="margin-bottom:3rem;text-align:center;"><button id="alternar-nuevo" class="btn-primary" style="font-size:1.1rem;padding:.8rem 2rem;">+ Nuevo Producto</button></div>
+    <div style="margin-bottom:3rem;display:flex;justify-content:center;gap:1rem;flex-wrap:wrap;">
+        <button type="button" id="alternar-buscar" class="btn-primary" style="font-size:1.1rem;padding:.8rem 2rem;">🔍 Buscar Producto</button>
+        <button type="button" id="alternar-nuevo" class="btn-primary" style="font-size:1.1rem;padding:.8rem 2rem;">+ Nuevo Producto</button>
+    </div>
+    <div id="caja-buscar" class="card" style="display:none;margin-bottom:2rem;border-color:var(--azul-neon);"><h3 class="neon-text" style="margin-top:0;">Buscar Producto en Mis Precios</h3>
+        <div style="display:flex;gap:1rem;flex-wrap:wrap;align-items:center;"><input type="text" id="entrada-buscar-producto" class="form-control" placeholder="Buscar por nombre, categoría o ID (ej: Leche, Lácteos, #1)..." style="flex:1;min-width:240px;"><button type="button" id="limpiar-buscar-producto" class="btn-outline">Limpiar</button></div>
+        <p id="sin-resultados-busqueda" style="display:none;color:var(--rosa-neon);margin:.8rem 0 0;font-size:.9rem;">No se encontraron productos que coincidan con la búsqueda.</p></div>
     <div id="caja-nuevo" class="card" style="display:none;margin-bottom:2rem;border-color:var(--azul-neon);"><h3 class="neon-text">Actualizar Precio de Producto</h3>
     <form id="form-precio"><div style="margin-bottom:1.5rem;"><label style="margin-right:1rem;cursor:pointer;"><input type="radio" name="modo" value="existente" checked> Seleccionar Existente</label><label style="cursor:pointer;"><input type="radio" name="modo" value="nuevo"> Crear Nuevo Producto</label></div>
     <div style="display:flex;gap:1rem;flex-wrap:wrap;">
@@ -328,7 +334,7 @@ vistas.mercado = () => {
         <div style="display:flex;gap:1rem;margin-bottom:1.5rem;"><div class="form-group" style="flex:1;"><label>Precio ($):</label><input type="number" step="0.01" min="0" name="precio" class="form-control" required></div><div class="form-group" style="flex:1;"><label>Stock (Unidades):</label><input type="number" step="1" min="0" name="stock" class="form-control" required></div></div>
         <div style="display:flex;gap:1rem;justify-content:flex-end;"><button type="button" id="cancelar-modal" class="btn-outline">Cancelar</button><button type="submit" class="btn-primary">Guardar Cambios</button></div></form></div></div>
     <h3 style="margin-bottom:1rem;">Mis Precios Publicados</h3>
-    ${precios.length ? `<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;text-align:left;"><thead><tr style="border-bottom:1px solid var(--azul-neon-oscuro);color:var(--azul-neon);"><th style="padding:1rem;">ID</th><th style="padding:1rem;">Producto</th><th style="padding:1rem;">Categoría</th><th style="padding:1rem;">Precio</th><th style="padding:1rem;">Stock</th><th style="padding:1rem;">Última Actualización</th><th style="padding:1rem;">Acciones</th></tr></thead><tbody>${filas}</tbody></table></div>` : '<p style="text-align:center;margin:2rem 0;">No tienes precios actualizados. ¡Agrega uno para empezar!</p>'}</div>`;
+    ${precios.length ? `<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;text-align:left;"><thead><tr style="border-bottom:1px solid var(--azul-neon-oscuro);color:var(--azul-neon);"><th style="padding:1rem;">ID</th><th style="padding:1rem;">Producto</th><th style="padding:1rem;">Categoría</th><th style="padding:1rem;">Precio</th><th style="padding:1rem;">Stock</th><th style="padding:1rem;">Última Actualización</th><th style="padding:1rem;">Acciones</th></tr></thead><tbody id="cuerpo-tabla-precios">${filas}</tbody></table></div>` : '<p style="text-align:center;margin:2rem 0;">No tienes precios actualizados. ¡Agrega uno para empezar!</p>'}</div>`;
 };
 
 vistas.escanear = (p) => {
@@ -526,6 +532,29 @@ eventos.mercado = () => {
         aviso(`¡Rendición registrada! Se destinaron ${dinero(monto)} a "${entidad}".`);
         render();
     };
+    const cajaBuscar = document.getElementById('caja-buscar');
+    const entradaBuscar = document.getElementById('entrada-buscar-producto');
+    const normalizar = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const filtrarPrecios = () => {
+        const q = normalizar((entradaBuscar?.value || '').trim());
+        const filas = document.querySelectorAll('#cuerpo-tabla-precios tr');
+        let visibles = 0;
+        filas.forEach((f) => {
+            const texto = normalizar((f.cells[0]?.textContent || '') + ' ' + (f.cells[1]?.textContent || '') + ' ' + (f.cells[2]?.textContent || ''));
+            const ok = !q || texto.includes(q);
+            f.style.display = ok ? '' : 'none';
+            if (ok) visibles++;
+        });
+        const sinRes = document.getElementById('sin-resultados-busqueda');
+        if (sinRes) sinRes.style.display = (q && visibles === 0) ? 'block' : 'none';
+    };
+    document.getElementById('alternar-buscar').onclick = () => {
+        cajaBuscar.style.display = cajaBuscar.style.display === 'none' ? 'block' : 'none';
+        if (cajaBuscar.style.display === 'block') entradaBuscar.focus();
+    };
+    if (entradaBuscar) entradaBuscar.oninput = filtrarPrecios;
+    const btnLimpiarBuscar = document.getElementById('limpiar-buscar-producto');
+    if (btnLimpiarBuscar) btnLimpiarBuscar.onclick = () => { entradaBuscar.value = ''; filtrarPrecios(); entradaBuscar.focus(); };
     document.getElementById('alternar-nuevo').onclick = () => { const c = document.getElementById('caja-nuevo'); c.style.display = c.style.display === 'none' ? 'block' : 'none'; };
     document.querySelectorAll('input[name=modo]').forEach((r) => r.onchange = () => {
         const nuevo = document.querySelector('input[name=modo]:checked').value === 'nuevo';
